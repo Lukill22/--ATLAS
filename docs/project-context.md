@@ -318,6 +318,18 @@ aparecieron dos bugs reales: "tarjeta 57000" se tomaba como un error de
 tipeo de "tarea", y un gasto sin descripción heredaba la categoría de
 otro sin descripción. 339 pruebas automatizadas en total.
 
+### Sprint 19: anotar desde WhatsApp — código listo, falta el alta en Meta
+
+A pedido explícito del usuario, que usa WhatsApp todo el día. Se usa la API
+oficial de Meta (las librerías "no oficiales" arriesgan un bloqueo del
+número personal). La conversación del bot de Telegram se movió a
+`conversation.py` para que los dos bots la compartan. A diferencia de
+Telegram, WhatsApp necesita un webhook accesible desde internet: el bot
+escucha solo en `127.0.0.1:5001`, separado de la web, y valida la firma de
+Meta y el número autorizado. Los recordatorios y el balance diario siguen
+saliendo por Telegram. Falta el alta en Meta, el túnel y la prueba en vivo.
+371 pruebas automatizadas en total.
+
 ## Funciones actuales
 
 ```text
@@ -380,7 +392,7 @@ salir
 - No se ha definido cuándo ni con qué proveedor integrar IA.
 - La evolución de la memoria puede usar SQLite, Markdown, Obsidian u otra solución.
 - Falta diseñar formalmente el sistema de permisos y confirmaciones.
-- Falta decidir cómo capturar información desde el celular o mediante voz.
+- Captura desde el celular: Telegram (en uso) y WhatsApp (Sprint 19, en prueba). Voz sigue sin decidir.
 - La división de `main.py` empezó: la lógica pura ya vive en `parsing.py`, `calculations.py` y `formatting.py`. Lo que toca el archivo de datos sigue en `main.py` a propósito: todas las pruebas parchean `atlas.main.DATA_FILE`, así que separarlo (`storage.py`) es un cambio más grande, para hacer aparte.
 
 ## Fuente y mantenimiento

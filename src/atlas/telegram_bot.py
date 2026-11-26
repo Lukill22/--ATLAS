@@ -32,25 +32,15 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from atlas import conversation  # noqa: E402
 from atlas.main import (  # noqa: E402
-    build_corrected_text,
     calculate_balance,
-    delete_entry,
-    detect_entry_type,
-    detect_probable_typo,
-    find_entry,
     format_balance_summary,
-    format_entry_summary,
-    format_saved_message,
     get_due_daily_balances,
     get_due_reminders,
-    handle_command,
-    infer_amount_type,
     load_entries,
     mark_daily_balance_sent,
     mark_reminder_notified,
-    parse_untyped_amount,
-    save_entry,
 )
 
 TOKEN = os.environ.get("ATLAS_TELEGRAM_TOKEN")
@@ -66,17 +56,10 @@ def _log(mensaje: str) -> None:
     print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {mensaje}")
 
 
-# Confirmaciones pendientes por chat (típicamente un solo chat: el del
-# usuario). Vive en memoria mientras el script corre, igual que
-# pending_typo en el loop de la terminal.
-_pending_typo_by_chat: dict[int, tuple[str, str]] = {}
-
-# Montos sin prefijo con palabras que Atlas todavía no conoce ("tarjeta
-# 57000"): se pregunta una vez si es gasto, ingreso o nota, y desde ahí
-# infer_amount_type ya lo reconoce solo.
-_pending_amount_by_chat: dict[int, str] = {}
-
-_AMOUNT_TYPE_ANSWERS = {"gasto": "gasto", "ingreso": "ingreso", "nota": "nota"}
+# Las preguntas pendientes viven en conversation.py (compartidas con
+# WhatsApp); estos nombres quedan como alias para no romper a quien los usa.
+_pending_typo_by_chat = conversation._pending_typo_by_chat
+_pending_amount_by_chat = conversation._pending_amount_by_chat
 
 
 # Chats autorizados a usar el bot. Telegram deja que CUALQUIER persona le
@@ -216,189 +199,32 @@ def _answer_callback(callback_query_id: str) -> None:
         _log(f"Telegram rechazó confirmar un botón ({error}); sigo igual.")
 
 
-def _guardar_y_avisar(chat_id: int, entry_type: str, texto: str) -> None:
-    try:
-        # chat_id siempre se guarda, aunque solo lo usen "recordatorio" y
-        # "balance_diario": son los únicos tipos que necesitan saber a
-        # quién avisarle después.
-        entry = save_entry(entry_type, texto, chat_id=chat_id)
+def _send(
+    chat_id: int, texto: str, botones: list[tuple[str, str]] | None = None
+) -> None:
+    # Busca send_message en el momento de llamarlo (no al importar), así
+    # las pruebas que lo reemplazan siguen funcionando.
+    if botones:
+        send_message(chat_id, texto, botones=botones)
+    else:
+        send_message(chat_id, texto)
 
-        if entry_type == "balance_diario":
-            send_message(
-                chat_id,
-                f"Listo, te mando el balance todos los días a las {entry['hora']}.",
-            )
-        else:
-            send_message(chat_id, format_saved_message(entry_type, entry))
 
-    except ValueError as error:
-        send_message(chat_id, str(error))
+TELEGRAM = conversation.Channel(send=_send)
 
 
 def process_text(chat_id: int, texto: str) -> None:
-    """Procesa un mensaje de texto: resuelve una confirmación pendiente,
-    ejecuta un comando, o lo trata como una captura nueva.
-    """
+    """Procesa un mensaje de texto (ver conversation.process_text)."""
 
-    texto = texto.strip()
-
-    if not texto:
-        return
-
-    if texto == "/start":
-        # Telegram manda esto solo, la primera vez que se abre el chat con
-        # el bot. No es algo que el usuario quiso anotar.
-        send_message(
-            chat_id,
-            '¡Hola! Soy Atlas. Escribime algo como "gasto: 15000 nafta" '
-            'o "tarea: comprar pan", o mandá "ayuda" para ver todos los '
-            "comandos.",
-        )
-        return
-
-    if chat_id in _pending_typo_by_chat:
-        original, corregido = _pending_typo_by_chat.pop(chat_id)
-
-        if texto.lower() in {"si", "sí", "s"}:
-            _guardar_y_avisar(chat_id, detect_entry_type(corregido), corregido)
-            return
-
-        if texto.lower() in {"no", "n"}:
-            _guardar_y_avisar(chat_id, "nota", original)
-            return
-
-        # Cualquier otra cosa es un mensaje nuevo, no una respuesta. Antes
-        # se guardaba el original como nota y este mensaje se perdía sin
-        # aviso; caso real: en vez de contestar, se reescribe bien el gasto.
-        send_message(chat_id, f'No guardé "{original}" (quedó sin respuesta).')
-
-    if chat_id in _pending_amount_by_chat:
-        original = _pending_amount_by_chat.pop(chat_id)
-        tipo = _AMOUNT_TYPE_ANSWERS.get(texto.lower())
-
-        if tipo is not None:
-            _guardar_como(chat_id, tipo, original)
-            return
-
-        # Igual que con la pregunta de arriba: es un mensaje nuevo.
-        send_message(chat_id, f'No guardé "{original}" (quedó sin respuesta).')
-
-    resultado = handle_command(texto)
-
-    if resultado is not None:
-        if "redirect_borrar" in resultado:
-            _preguntar_borrado(chat_id, resultado["redirect_borrar"])
-        else:
-            send_message(chat_id, resultado["respuesta"])
-
-        return
-
-    entry_type = detect_entry_type(texto)
-
-    if entry_type == "nota":
-        formato_sugerido = detect_probable_typo(texto)
-
-        if formato_sugerido is not None:
-            corregido = build_corrected_text(texto, formato_sugerido)
-            _pending_typo_by_chat[chat_id] = (texto, corregido)
-            send_message(
-                chat_id,
-                f'¿Quisiste escribir "{corregido}"?',
-                botones=[("Sí", "typo_si"), ("No, es una nota", "typo_no")],
-            )
-            return
-
-        tipo_inferido = infer_amount_type(texto)
-
-        if tipo_inferido is not None:
-            _guardar_como(chat_id, tipo_inferido, texto)
-            return
-
-        if parse_untyped_amount(texto) is not None:
-            _pending_amount_by_chat[chat_id] = texto
-            send_message(
-                chat_id,
-                f'¿"{texto}" es un gasto o un ingreso?',
-                botones=[
-                    ("Gasto", "tipo_gasto"),
-                    ("Ingreso", "tipo_ingreso"),
-                    ("Es una nota", "tipo_nota"),
-                ],
-            )
-            return
-
-    _guardar_y_avisar(chat_id, entry_type, texto)
-
-
-def _guardar_como(chat_id: int, tipo: str, texto: str) -> None:
-    """Guarda un texto sin prefijo como gasto, ingreso o nota."""
-
-    if tipo == "nota":
-        _guardar_y_avisar(chat_id, "nota", texto)
-    else:
-        _guardar_y_avisar(chat_id, tipo, f"{tipo}: {texto}")
-
-
-def _preguntar_borrado(chat_id: int, entry_id: int) -> None:
-    entry = find_entry(entry_id)
-
-    if entry is None:
-        send_message(chat_id, f"No encontré ningún registro con id #{entry_id}.")
-        return
-
-    send_message(
-        chat_id,
-        f"¿Borrar #{entry_id} — {format_entry_summary(entry)}?",
-        botones=[("Sí, borrar", f"borrar_si:{entry_id}"), ("Cancelar", "borrar_no")],
-    )
+    conversation.process_text(TELEGRAM, chat_id, texto)
 
 
 def process_callback(callback_query: dict) -> None:
     """Procesa el toque de un botón inline."""
 
     chat_id = callback_query["message"]["chat"]["id"]
-    data = callback_query["data"]
     _answer_callback(callback_query["id"])
-
-    pregunta_vencida = (
-        data in {"typo_si", "typo_no"} and chat_id not in _pending_typo_by_chat
-    ) or (data.startswith("tipo_") and chat_id not in _pending_amount_by_chat)
-
-    if pregunta_vencida:
-        # Las preguntas viven en memoria: si el bot se reinició en el medio,
-        # o ya se respondió, no hay nada que guardar. Antes no pasaba nada y
-        # no avisaba.
-        send_message(
-            chat_id, "Esa pregunta ya no está vigente. Mandá el mensaje de nuevo."
-        )
-        return
-
-    if data.startswith("tipo_"):
-        texto = _pending_amount_by_chat.pop(chat_id)
-        _guardar_como(chat_id, data.removeprefix("tipo_"), texto)
-        return
-
-    if data == "typo_si":
-        _original, corregido = _pending_typo_by_chat.pop(chat_id)
-        _guardar_y_avisar(chat_id, detect_entry_type(corregido), corregido)
-        return
-
-    if data == "typo_no":
-        original, _corregido = _pending_typo_by_chat.pop(chat_id)
-        _guardar_y_avisar(chat_id, "nota", original)
-        return
-
-    if data.startswith("borrar_si:"):
-        entry_id = int(data.split(":", 1)[1])
-
-        if delete_entry(entry_id):
-            send_message(chat_id, f"Borré el registro #{entry_id}.")
-        else:
-            send_message(chat_id, f"El registro #{entry_id} ya no existía.")
-        return
-
-    if data == "borrar_no":
-        send_message(chat_id, "Borrado cancelado.")
+    conversation.process_button(TELEGRAM, chat_id, callback_query["data"])
 
 
 def avisar_recordatorios_vencidos() -> None:

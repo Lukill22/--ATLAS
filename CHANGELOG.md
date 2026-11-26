@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.0 (en prueba, sin conectar todavía)
+
+- Bot de WhatsApp (`src/atlas/whatsapp_bot.py`), con la API oficial de Meta. Entiende lo mismo que el bot de Telegram, con los mismos botones. Falta el alta en Meta y el túnel (ver README): hasta entonces no recibe nada.
+- Seguridad: solo escucha en `127.0.0.1:5001` (separado de la web), rechaza los pedidos sin la firma de Meta (`X-Hub-Signature-256`), solo le responde al número configurado y, si falta alguna variable, no procesa nada.
+- Si Meta manda el mismo mensaje dos veces (reintenta cuando no le contestan rápido), se guarda una sola vez.
+- Los recordatorios y el balance diario creados desde WhatsApp avisan por Telegram, y la confirmación lo aclara.
+- Las respuestas largas (un `listar` grande) se dividen en varios mensajes; audios, fotos y stickers reciben "Por ahora solo entiendo mensajes de texto".
+- La conversación (preguntas, botones, confirmación de borrado) se movió de `telegram_bot.py` a `conversation.py` para que la usen los dos bots sin copiarla. Las pruebas del bot de Telegram no cambiaron.
+- 32 pruebas nuevas (371 en total).
+
 ## 0.19.1
 
 - La ayuda es más corta: solo los comandos y cuatro ejemplos de cómo anotar. Se sacaron los ejemplos de recordatorio y balance diario (siguen funcionando igual) y las explicaciones entre paréntesis. `salir` aparece solo en la terminal, donde sirve.

@@ -123,6 +123,56 @@ cualquiera en tu wifi mientras la computadora esté prendida. El link para el
 celular aparece al principio de `logs/web.log`, y puede cambiar si el router
 le da otra IP a la computadora.
 
+### Bot de WhatsApp (opcional, en prueba)
+
+Lo mismo que el bot de Telegram, pero desde WhatsApp: mismos comandos, mismas
+preguntas y botones (`src/atlas/whatsapp_bot.py`, sobre la misma conversación
+en `src/atlas/conversation.py`). Usa la API oficial de Meta (WhatsApp Cloud
+API). **No** usa programas "no oficiales" que conectan tu propio WhatsApp:
+Meta puede bloquear tu número personal por eso.
+
+Hay dos diferencias importantes con Telegram:
+
+- **Necesita estar accesible desde internet.** Telegram deja que Atlas vaya a
+  buscar los mensajes; WhatsApp no: Meta se los manda a una dirección
+  pública (un *webhook*). El bot escucha solo en `127.0.0.1:5001`, separado de
+  la web, y se expone con un túnel (por ejemplo Cloudflare Tunnel) que apunte
+  **solo a ese puerto**. Todo pedido sin la firma de Meta se rechaza, y solo
+  se le responde a tu número.
+- **Los avisos siguen llegando por Telegram.** Un recordatorio o el balance
+  diario creado desde WhatsApp se guarda para tu chat de Telegram (hace falta
+  `ATLAS_TELEGRAM_CHAT_ID`). WhatsApp cobra y pide plantillas aprobadas para
+  los mensajes que Atlas mande por su cuenta, fuera de las 24 horas desde tu
+  último mensaje; las respuestas a lo que vos escribís no tienen costo.
+
+**Alta (una sola vez, la parte de Meta la hacés vos con tu cuenta):**
+
+1. En <https://developers.facebook.com/> creá una app de tipo "Business" y
+   agregale el producto **WhatsApp**. Meta te da un **número de prueba** para
+   el bot.
+2. En *WhatsApp → API Setup* agregá tu número a la lista de destinatarios
+   permitidos y anotá el **Phone number ID** y el **token de acceso**. El token
+   temporal vence en 24 horas; para uso diario hace falta uno permanente
+   (usuario del sistema en *Business Settings*).
+3. En *App settings → Basic* copiá el **App secret**.
+4. Guardá todo como variables de usuario (nunca en un archivo del repo):
+   ```powershell
+   setx ATLAS_WHATSAPP_TOKEN "token-de-meta"
+   setx ATLAS_WHATSAPP_PHONE_NUMBER_ID "id-del-numero"
+   setx ATLAS_WHATSAPP_APP_SECRET "app-secret"
+   setx ATLAS_WHATSAPP_VERIFY_TOKEN "una-frase-que-inventes"
+   setx ATLAS_WHATSAPP_ALLOWED_NUMBER "5491112345678"  # tu número, solo dígitos
+   ```
+5. Arrancá el bot (`python src/atlas/whatsapp_bot.py`) y el túnel hacia
+   `http://127.0.0.1:5001`.
+6. En *WhatsApp → Configuration → Webhook* poné `https://<tu-tunel>/webhook`,
+   el mismo verify token del paso 4, y suscribite al campo **messages**.
+
+**Números de Argentina:** WhatsApp a veces manda tu número con el 9
+(`549...`) pero no deja responderle así ("recipient not in allowed list",
+error 131030). Si pasa, configurá a qué número responder, tal como figura en
+la lista de permitidos de Meta: `setx ATLAS_WHATSAPP_REPLY_TO "54..."`.
+
 ## Cómo correr las pruebas
 
 ```bash
@@ -157,7 +207,9 @@ Atlas/
 │       ├── calculations.py
 │       ├── formatting.py
 │       ├── web.py
+│       ├── conversation.py
 │       ├── telegram_bot.py
+│       ├── whatsapp_bot.py
 │       └── templates/
 │           ├── index.html
 │           └── confirmar_borrado.html
@@ -167,7 +219,8 @@ Atlas/
 │   ├── conftest.py
 │   ├── test_main.py
 │   ├── test_web.py
-│   └── test_telegram_bot.py
+│   ├── test_telegram_bot.py
+│   └── test_whatsapp_bot.py
 ├── data/
 │   └── .gitkeep
 ├── AGENTS.md

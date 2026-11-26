@@ -453,6 +453,23 @@ uniéndola con una categoría nueva).
 
 ---
 
+## Sprint 19 — Anotar desde WhatsApp (código listo, falta el alta en Meta)
+
+Problema que resuelve: el usuario usa WhatsApp todo el día y abrir Telegram
+para anotar le agrega fricción. Antes se probó un acceso directo a Telegram
+en la pantalla de inicio; igual prefirió WhatsApp.
+
+- [x] Conversación compartida (`conversation.py`) entre Telegram y WhatsApp.
+- [x] Webhook con verificación, firma de Meta, número autorizado y mensajes repetidos.
+- [x] Los avisos automáticos siguen por Telegram (sin costo ni plantillas).
+- [x] Pruebas sin conexión a Meta.
+- [ ] Alta en Meta (app, número de prueba, token permanente) — la hace el usuario.
+- [ ] Túnel hacia `127.0.0.1:5001` y arranque automático.
+- [ ] Probarlo en vivo, incluido el formato de número de Argentina (el 9).
+
+Cómo se comprueba que sirve: después de una semana, ¿se anota más desde
+WhatsApp que desde Telegram?
+
 ## Futuro de Atlas
 
 Esta sección reúne posibles líneas de crecimiento para Atlas. No todas estas ideas se implementarán de inmediato. Cada una deberá ganarse su lugar en un sprint según tres criterios:
