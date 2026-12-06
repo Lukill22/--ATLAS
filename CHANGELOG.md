@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.1
+
+- Web: casilla "Todos" y contador ("3 marcados") en la barra de marcados. Es el primer JavaScript de la web, a propósito chico y opcional: sin él la página funciona igual (la casilla queda escondida). Verificado en Edge.
+- 1 prueba nueva (435 en total).
+
 ## 0.24.0
 
 - Web: después de borrar, cambiar una categoría o marcar una tarea como hecha, se vuelve a la **misma pestaña, con la lista abierta y en el mismo lugar** (`?tab=...#registros`), en vez de arriba de todo en la primera pestaña. Pedido de uso real.

@@ -1129,10 +1129,10 @@ class TestVariosALaVez:
 
     def test_una_pestana_inventada_no_rompe(self):
         with archivo_temporal():
-            respuesta = cliente().get("/?tab=<script>")
+            respuesta = cliente().get("/?tab=<b>inyectado</b>")
 
             assert respuesta.status_code == 200
-            assert "<script>" not in respuesta.data.decode("utf-8")
+            assert "<b>inyectado</b>" not in respuesta.data.decode("utf-8")
 
     def test_borrar_uno_desde_la_tarjeta_vuelve_a_la_misma_pestana(self):
         with archivo_temporal():
@@ -1154,3 +1154,14 @@ class TestVariosALaVez:
             )
 
             assert "/categorias/ver?tipo=gasto" in respuesta.headers["Location"]
+
+    def test_marcar_todos_arranca_escondido_y_lo_muestra_el_script(self):
+        # Sin JavaScript la casilla "Todos" no aparece (no haría nada);
+        # el script la muestra. La página funciona igual sin él.
+        with archivo_temporal():
+            save_entry("nota", "uno")
+
+            html = cliente().get("/notas?tab=nota").data.decode("utf-8")
+
+            assert '<label class="todos" hidden>' in html
+            assert 'todos.closest("label").hidden = false' in html

@@ -80,6 +80,9 @@
       font-size: 0.8rem;
     }
     form.lote .lote-titulo { color: var(--texto-3); }
+    form.lote .todos { display: flex; align-items: center; gap: 0.3rem; color: var(--texto-2); cursor: pointer; }
+    form.lote .todos[hidden] { display: none; }
+    form.lote .todos input { width: 1.1rem; height: 1.1rem; accent-color: var(--marca); }
     form.lote select, form.lote input[type=text] {
       border: 1px solid var(--borde);
       border-radius: 6px;
@@ -162,7 +165,8 @@
     <input type="hidden" name="volver_tipo" value="{{ tipo }}">
     <input type="hidden" name="volver_nombre" value="{{ nombre }}">
     <input type="hidden" name="volver_periodo" value="{{ periodo or '' }}">
-    <span class="lote-titulo">Marcados:</span>
+    <label class="todos" hidden><input type="checkbox" class="marcar-todos" aria-label="Marcar todos"> Todos</label>
+          <span class="lote-titulo contador">Marcados:</span>
     <select name="categoria_existente" aria-label="Categoría para los marcados">
       <option value="">Sin categoría</option>
       {% for cat in categorias_existentes %}
@@ -223,5 +227,34 @@
     {% if nombre == "Sin categoría" %}¡Listo! No queda nada sin categoría acá.{% else %}No hay registros en esta categoría.{% endif %}
   </p>
   {% endif %}
+  <script>
+    // Mejora opcional para las listas con casillas: "Todos" y un contador
+    // de marcados. Si el navegador no corre JavaScript, la página funciona
+    // igual (la casilla "Todos" queda escondida y se marca de a una).
+    document.querySelectorAll("form.lote").forEach(function (lote) {
+      var casillas = document.querySelectorAll('input[name="ids"][form="' + lote.id + '"]');
+      var todos = lote.querySelector(".marcar-todos");
+      var contador = lote.querySelector(".contador");
+
+      if (!todos || !casillas.length) return;
+
+      todos.closest("label").hidden = false;
+
+      function actualizar() {
+        var marcadas = Array.prototype.filter.call(casillas, function (c) { return c.checked; }).length;
+        contador.textContent = marcadas === 0 ? "Marcados:"
+          : marcadas === 1 ? "1 marcado" : marcadas + " marcados";
+        todos.checked = marcadas === casillas.length;
+        todos.indeterminate = marcadas > 0 && marcadas < casillas.length;
+      }
+
+      todos.addEventListener("change", function () {
+        casillas.forEach(function (c) { c.checked = todos.checked; });
+        actualizar();
+      });
+      casillas.forEach(function (c) { c.addEventListener("change", actualizar); });
+      actualizar();
+    });
+  </script>
 </body>
 </html>
