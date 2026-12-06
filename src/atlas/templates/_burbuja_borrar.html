@@ -1,0 +1,55 @@
+{# Burbuja de confirmación de borrado (la abre static/atlas.js). Sin
+   JavaScript no se usa: "Borrar" lleva a la página de confirmación. #}
+<style>
+  dialog.burbuja {
+    border: 1px solid var(--borde);
+    border-radius: 16px;
+    background: var(--superficie);
+    color: var(--texto);
+    padding: 1rem 1.1rem;
+    width: min(26rem, calc(100vw - 2rem));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  /* Fondo apenas oscurecido: la página sigue a la vista detrás. */
+  dialog.burbuja::backdrop { background: rgba(0, 0, 0, 0.3); }
+  .burbuja-titulo { margin: 0 0 0.6rem; font-weight: 600; font-size: 1rem; }
+  .burbuja-lista {
+    margin: 0 0 0.9rem;
+    padding: 0;
+    list-style: none;
+    max-height: 40vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .burbuja-lista li {
+    background: var(--superficie-2);
+    border-left: 3px solid #e11d48;
+    border-radius: 8px;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+  .burbuja-acciones { display: flex; gap: 0.5rem; justify-content: flex-end; }
+  .burbuja-acciones button {
+    border: none;
+    border-radius: 999px;
+    padding: 0.45rem 1rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .burbuja-acciones .burbuja-si { background: #e11d48; color: white; }
+  .burbuja-acciones .burbuja-cancelar { background: var(--borde); color: var(--texto); }
+</style>
+<dialog class="burbuja" id="burbuja-borrar" aria-labelledby="burbuja-titulo">
+  <form method="post" action="{{ url_for('borrar_varios') }}">
+    <p class="burbuja-titulo" id="burbuja-titulo"></p>
+    <ul class="burbuja-lista"></ul>
+    <div class="burbuja-ocultos"></div>
+    <div class="burbuja-acciones">
+      <button type="button" class="burbuja-cancelar">Cancelar</button>
+      <button type="submit" class="burbuja-si">Sí, borrar</button>
+    </div>
+  </form>
+</dialog>

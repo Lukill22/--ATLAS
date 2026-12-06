@@ -45,7 +45,7 @@
       <button class="pago-boton" type="submit">Pagar</button>
     </form>
     {% endif %}
-    <a class="pago-quitar" href="{{ url_for('confirmar_borrado', entry_id=c.id) }}">Quitar</a>
+    <a class="pago-quitar" href="{{ url_for('confirmar_borrado', entry_id=c.id, pagina='pagos') }}" data-borrar="{{ c.id }}" data-resumen="{{ 'Deuda' if c.tipo_compromiso == 'deuda' else 'Gasto fijo' }}: {{ c.description }} {{ format_money(c.amount) }} (los pagos ya hechos quedan como gastos)">Quitar</a>
   </div>
 </div>
 {% endmacro %}

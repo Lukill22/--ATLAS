@@ -2083,3 +2083,30 @@ class TestFijoEnVariosPagos:
         with archivo_temporal():
             with pytest.raises(ValueError):
                 atlas_main.save_commitment("fijo", "x", "100", pagos_por_mes=valor)
+
+
+class TestAssignMissingIds:
+    def test_numera_solo_los_que_no_tienen_id_sin_tocar_el_resto(self):
+        with archivo_temporal() as ruta:
+            ruta.write_text(
+                '{"created_at": "2026-10-11T10:00:00", "type": "gasto", "amount": 500, "description": "viejo"}\n'
+                '{"id": 7, "created_at": "2026-12-01T10:00:00", "type": "nota", "text": "nueva"}\n'
+                'esto no es json\n'
+                '{"created_at": "2026-10-11T11:00:00", "type": "nota", "text": "otra vieja"}\n',
+                encoding="utf-8",
+            )
+
+            assert atlas_main.assign_missing_ids() == 2
+
+            lineas = ruta.read_text(encoding="utf-8").splitlines()
+            assert json.loads(lineas[0]) == {"id": 8, "created_at": "2026-10-11T10:00:00",
+                                             "type": "gasto", "amount": 500, "description": "viejo"}
+            assert json.loads(lineas[1])["id"] == 7
+            assert lineas[2] == "esto no es json"
+            assert json.loads(lineas[3])["id"] == 9
+
+    def test_sin_registros_viejos_no_reescribe_nada(self):
+        with archivo_temporal():
+            save_entry("nota", "hola")
+
+            assert atlas_main.assign_missing_ids() == 0

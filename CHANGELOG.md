@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0
+
+- Web: confirmar un borrado ya no cambia de pantalla: aparece una **burbuja** sobre la misma página (`<dialog>`) con lo que se va a borrar, "Cancelar" (elegido de entrada) y "Sí, borrar". Sirve para borrar uno, varios marcados y para "Quitar" un pago. Sin JavaScript sigue la página de confirmación de siempre. Pedido de uso real: cambiar de pantalla desenfocaba.
+- Los scripts de la web pasan a un solo archivo, `static/atlas.js` (antes, el de "Todos" estaba copiado en dos plantillas). Los textos se escriben con `textContent`, nunca como HTML.
+- `assign_missing_ids()`: numera los registros viejos sin id (de antes de que existieran), que la web no podía borrar ni editar. Se aplicó una vez a los datos reales (17 registros, con backup previo).
+- 6 pruebas nuevas (452 en total).
+
 ## 0.26.0
 
 - Pagos: un gasto fijo se puede pagar en partes dentro del mes ("Pagos por mes": 1 a 4). Pensado para la cuota del auto, la mitad cada dos semanas. Se carga el monto total del mes; "Pagar" trae escrita la parte que toca y la tarjeta muestra "pago 1 de 2 este mes". El mes queda pagado (y la cuota se cuenta) al completar los pagos; "Falta pagar" suma solo lo que queda.

@@ -1192,4 +1192,48 @@ class TestVariosALaVez:
             html = cliente().get("/notas?tab=nota").data.decode("utf-8")
 
             assert '<label class="todos" hidden>' in html
-            assert 'todos.closest("label").hidden = false' in html
+            assert '<script src="/static/atlas.js"></script>' in html
+
+            script = cliente().get("/static/atlas.js").data.decode("utf-8")
+            assert 'todos.closest("label").hidden = false' in script
+
+
+class TestBurbujaBorrar:
+    """Confirmar un borrado en una burbuja sobre la misma página (con
+    JavaScript); sin JavaScript, sigue la página de confirmación."""
+
+    def test_la_burbuja_esta_en_la_pagina_y_manda_a_lote_borrar(self):
+        with archivo_temporal():
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert '<dialog class="burbuja" id="burbuja-borrar"' in html
+            assert 'action="/lote/borrar"' in html
+
+    def test_borrar_de_la_tarjeta_lleva_datos_para_la_burbuja_y_sigue_siendo_un_link(self):
+        with archivo_temporal():
+            gasto = save_entry("gasto", "gasto: 5000 pan")
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert f'data-borrar="{gasto["id"]}" data-resumen="Gasto $5.000 pan"' in html
+            assert f'href="/borrar/{gasto["id"]}?pagina=finanzas&amp;tab=gasto"' in html
+
+    def test_quitar_un_pago_tambien_usa_la_burbuja(self):
+        with archivo_temporal():
+            fijo = atlas_main_save_fijo()
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert f'href="/borrar/{fijo["id"]}?pagina=pagos" data-borrar="{fijo["id"]}"' in html
+
+    def test_el_script_escribe_los_textos_sin_interpretarlos_como_html(self):
+        script = cliente().get("/static/atlas.js").data.decode("utf-8")
+
+        assert "innerHTML" not in script
+        assert "textContent" in script
+
+
+def atlas_main_save_fijo():
+    from atlas.main import save_commitment
+
+    return save_commitment("fijo", "alquiler", "250000")

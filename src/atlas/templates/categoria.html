@@ -182,7 +182,7 @@
     <div class="tarjeta">
       {% if entry.id is defined and entry.id is not none %}
       <label class="marcar" title="Marcar">
-        <input type="checkbox" name="ids" value="{{ entry.id }}" form="lote" aria-label="Marcar #{{ entry.id }}">
+        <input type="checkbox" name="ids" value="{{ entry.id }}" form="lote" data-resumen="{{ format_money(entry.amount) }} {{ entry.description or '' }}" aria-label="Marcar #{{ entry.id }}">
       </label>
       {% endif %}
       <div class="cuerpo">
@@ -227,34 +227,7 @@
     {% if nombre == "Sin categoría" %}¡Listo! No queda nada sin categoría acá.{% else %}No hay registros en esta categoría.{% endif %}
   </p>
   {% endif %}
-  <script>
-    // Mejora opcional para las listas con casillas: "Todos" y un contador
-    // de marcados. Si el navegador no corre JavaScript, la página funciona
-    // igual (la casilla "Todos" queda escondida y se marca de a una).
-    document.querySelectorAll("form.lote").forEach(function (lote) {
-      var casillas = document.querySelectorAll('input[name="ids"][form="' + lote.id + '"]');
-      var todos = lote.querySelector(".marcar-todos");
-      var contador = lote.querySelector(".contador");
-
-      if (!todos || !casillas.length) return;
-
-      todos.closest("label").hidden = false;
-
-      function actualizar() {
-        var marcadas = Array.prototype.filter.call(casillas, function (c) { return c.checked; }).length;
-        contador.textContent = marcadas === 0 ? "Marcados:"
-          : marcadas === 1 ? "1 marcado" : marcadas + " marcados";
-        todos.checked = marcadas === casillas.length;
-        todos.indeterminate = marcadas > 0 && marcadas < casillas.length;
-      }
-
-      todos.addEventListener("change", function () {
-        casillas.forEach(function (c) { c.checked = todos.checked; });
-        actualizar();
-      });
-      casillas.forEach(function (c) { c.addEventListener("change", actualizar); });
-      actualizar();
-    });
-  </script>
+  {% include "_burbuja_borrar.html" %}
+  <script src="{{ url_for('static', filename='atlas.js') }}"></script>
 </body>
 </html>

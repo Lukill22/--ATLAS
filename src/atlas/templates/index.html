@@ -658,6 +658,15 @@
 
   {# Datos para volver acá (misma página, pestaña y período) después de
      borrar, cambiar categoría o marcar hecha, en vez de arriba de todo. #}
+  {# Texto corto de un registro para la burbuja de borrado. #}
+  {% macro resumen(entry) -%}
+  {%- if entry.type in ["gasto", "ingreso"] and entry.amount is defined -%}
+  {{ entry.type | capitalize }} {{ format_money(entry.amount) }}{% if entry.description and entry.description != "Sin descripción" %} {{ entry.description }}{% endif %}
+  {%- else -%}
+  {{ entry.description or entry.text or format_entry_summary(entry) }}
+  {%- endif -%}
+  {%- endmacro %}
+
   {% macro volver_aca(tipo) %}
   <input type="hidden" name="pagina" value="{{ pagina }}">
   <input type="hidden" name="tab" value="{{ tipo }}">
@@ -711,7 +720,7 @@
           <div class="tarjeta">
             {% if entry.id is not none %}
             <label class="marcar" title="Marcar">
-              <input type="checkbox" name="ids" value="{{ entry.id }}" form="lote-{{ seccion.tipo }}" aria-label="Marcar #{{ entry.id }}">
+              <input type="checkbox" name="ids" value="{{ entry.id }}" form="lote-{{ seccion.tipo }}" data-resumen="{{ resumen(entry) }}" aria-label="Marcar #{{ entry.id }}">
             </label>
             {% endif %}
             <div class="contenido">
@@ -752,7 +761,7 @@
                   </form>
                 </details>
                 {% endif %}
-                <a href="{{ url_for('confirmar_borrado', entry_id=entry.id, pagina=pagina, tab=seccion.tipo, periodo=periodo) }}">Borrar</a>
+                <a href="{{ url_for('confirmar_borrado', entry_id=entry.id, pagina=pagina, tab=seccion.tipo, periodo=periodo) }}" data-borrar="{{ entry.id }}" data-resumen="{{ resumen(entry) }}">Borrar</a>
               {% endif %}
             </div>
           </div>
@@ -765,34 +774,7 @@
     </div>
     {% endfor %}
   </div>
-  <script>
-    // Mejora opcional para las listas con casillas: "Todos" y un contador
-    // de marcados. Si el navegador no corre JavaScript, la página funciona
-    // igual (la casilla "Todos" queda escondida y se marca de a una).
-    document.querySelectorAll("form.lote").forEach(function (lote) {
-      var casillas = document.querySelectorAll('input[name="ids"][form="' + lote.id + '"]');
-      var todos = lote.querySelector(".marcar-todos");
-      var contador = lote.querySelector(".contador");
-
-      if (!todos || !casillas.length) return;
-
-      todos.closest("label").hidden = false;
-
-      function actualizar() {
-        var marcadas = Array.prototype.filter.call(casillas, function (c) { return c.checked; }).length;
-        contador.textContent = marcadas === 0 ? "Marcados:"
-          : marcadas === 1 ? "1 marcado" : marcadas + " marcados";
-        todos.checked = marcadas === casillas.length;
-        todos.indeterminate = marcadas > 0 && marcadas < casillas.length;
-      }
-
-      todos.addEventListener("change", function () {
-        casillas.forEach(function (c) { c.checked = todos.checked; });
-        actualizar();
-      });
-      casillas.forEach(function (c) { c.addEventListener("change", actualizar); });
-      actualizar();
-    });
-  </script>
+  {% include "_burbuja_borrar.html" %}
+  <script src="{{ url_for('static', filename='atlas.js') }}"></script>
 </body>
 </html>

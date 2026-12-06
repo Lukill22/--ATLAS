@@ -359,6 +359,36 @@ def load_entries() -> list[dict]:
     return entries
 
 
+def assign_missing_ids() -> int:
+    """Le da un id a los registros que no tienen (los más viejos, de
+    antes de que Atlas numerara los registros). Sin id, la web no los
+    puede borrar ni editar: les esconde los botones.
+
+    Solo agrega "id"; no toca nada más de cada registro ni el orden del
+    archivo. Las líneas ilegibles se conservan tal cual. Devuelve cuántos
+    registros numeró (0 si no había ninguno, y entonces no reescribe).
+    """
+
+    lines = _read_lines()
+    proximo = _next_id([entry for entry in map(_parse_line, lines) if entry])
+    numerados = 0
+
+    for index, line in enumerate(lines):
+        entry = _parse_line(line)
+
+        if entry is None or isinstance(entry.get("id"), int):
+            continue
+
+        lines[index] = json.dumps({"id": proximo, **entry}, ensure_ascii=False)
+        proximo += 1
+        numerados += 1
+
+    if numerados:
+        _write_lines(lines)
+
+    return numerados
+
+
 def find_entry(entry_id: int) -> dict | None:
     """Busca un registro guardado por id. None si no existe."""
 

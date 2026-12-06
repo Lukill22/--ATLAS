@@ -383,6 +383,17 @@ desde `index.html`; el identificador interno de la página pasó de
 "plata" a "finanzas" para que coincida con lo que se ve. 436 pruebas
 automatizadas en total.
 
+### Sprint 25: burbuja de borrado y registros viejos sin id — terminado
+
+Uso real: confirmar un borrado en otra pantalla desenfocaba; ahora es
+una burbuja sobre la misma página (JavaScript opcional en
+`static/atlas.js`; sin él, sigue la página de confirmación). Además, el
+usuario no podía tocar dos gastos: eran de los 17 registros de octubre
+guardados antes de que existieran los ids. Se les asignó id
+(`assign_missing_ids`, con backup) para que pueda borrarlos y empezar a
+registrar con números reales desde diciembre. 452 pruebas automatizadas
+en total.
+
 ## Funciones actuales
 
 ```text
