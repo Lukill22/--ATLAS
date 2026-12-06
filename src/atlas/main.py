@@ -616,6 +616,7 @@ def save_commitment(
     cuotas_pagadas: str = "",
     categoria: str = "",
     ya_pagado_este_mes: bool = False,
+    pagos_por_mes: str = "",
 ) -> dict:
     """Crea un compromiso de pago: un gasto fijo mensual (con o sin
     cuotas) o una deuda a saldar. Recibe los campos del formulario de la
@@ -673,6 +674,12 @@ def save_commitment(
                 )
 
             entry["cuotas_pagadas_antes"] = int(pagadas)
+
+        if pagos_por_mes.strip() and pagos_por_mes.strip() != "1":
+            if not pagos_por_mes.strip().isdigit() or not 1 <= int(pagos_por_mes) <= 4:
+                raise ValueError("Los pagos por mes van del 1 al 4.")
+
+            entry["pagos_por_mes"] = int(pagos_por_mes)
 
         if ya_pagado_este_mes:
             entry["meses_pagados_aparte"] = [date.today().strftime("%Y-%m")]

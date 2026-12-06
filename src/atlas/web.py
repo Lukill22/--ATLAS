@@ -734,7 +734,9 @@ def _datos_pagos(entries: list[dict]) -> dict:
         "pagados": pagados,
         "terminados": terminados,
         "falta_este_mes": sum(
-            c["amount"] for c in pendientes if c.get("tipo_compromiso") == "fijo"
+            c["estado"]["falta_este_mes"]
+            for c in pendientes
+            if c.get("tipo_compromiso") == "fijo"
         ),
         "total_deudas": sum(
             c["estado"]["saldo"] for c in pendientes if c.get("tipo_compromiso") == "deuda"
@@ -769,6 +771,7 @@ def nuevo_compromiso():
             cuotas_pagadas=request.form.get("cuotas_pagadas", ""),
             categoria=request.form.get("categoria", ""),
             ya_pagado_este_mes=request.form.get("ya_pagado_este_mes") == "si",
+            pagos_por_mes=request.form.get("pagos_por_mes", ""),
         )
         flash(f"Agregado: {entry['description']}.", "ok")
 

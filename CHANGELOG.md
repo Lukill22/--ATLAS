@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0
+
+- Pagos: un gasto fijo se puede pagar en partes dentro del mes ("Pagos por mes": 1 a 4). Pensado para la cuota del auto, la mitad cada dos semanas. Se carga el monto total del mes; "Pagar" trae escrita la parte que toca y la tarjeta muestra "pago 1 de 2 este mes". El mes queda pagado (y la cuota se cuenta) al completar los pagos; "Falta pagar" suma solo lo que queda.
+- Se cuentan pagos, no se suman montos: así un fijo de monto variable (la tarjeta) queda pagado aunque el resumen sea distinto de lo cargado.
+- 10 pruebas nuevas (446 en total).
+
 ## 0.25.0
 
 - Web: la sección "Plata" pasa a llamarse **Finanzas**, y los pagos dejan de ser una página aparte: ahora son el bloque **"Pagos del mes"**, debajo de los balances. Arriba, lo que falta pagar (primero los fijos por día de vencimiento, después las deudas) con su botón "Pagar"; plegados: "Ya pagados este mes", "Terminados" y "+ Agregar gasto fijo o deuda".

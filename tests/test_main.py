@@ -2009,3 +2009,77 @@ class TestCompromisos:
 
             with pytest.raises(ValueError, match="ya está terminado"):
                 atlas_main.save_payment(deuda["id"], "1000")
+
+
+class TestFijoEnVariosPagos:
+    """Un fijo que se paga en partes dentro del mes (ej. la cuota del
+    auto, la mitad cada dos semanas)."""
+
+    HOY = date(2026, 12, 20)
+
+    def _auto(self, **extra):
+        return {"id": 1, "type": "compromiso", "tipo_compromiso": "fijo",
+                "description": "auto", "amount": 180000, "pagos_por_mes": 2,
+                "cuotas_total": 36, "cuotas_pagadas_antes": 7, **extra}
+
+    def _pago(self, fecha, monto=90000):
+        return {"id": 9, "type": "gasto", "amount": monto,
+                "created_at": f"{fecha}T10:00:00", "pago_de": 1}
+
+    def test_con_un_solo_pago_el_mes_sigue_pendiente_por_la_mitad(self):
+        estado = atlas_main.commitment_status(self._auto(), [self._pago("2026-12-05")], self.HOY)
+
+        assert estado["pagado_este_mes"] is False
+        assert estado["pagos_este_mes"] == 1
+        assert estado["falta_este_mes"] == 90000
+        assert estado["cuotas_pagadas"] == 7
+
+    def test_con_los_dos_pagos_el_mes_queda_pagado_y_suma_una_cuota(self):
+        pagos = [self._pago("2026-12-05"), self._pago("2026-12-19")]
+
+        estado = atlas_main.commitment_status(self._auto(), pagos, self.HOY)
+
+        assert estado["pagado_este_mes"] is True
+        assert estado["falta_este_mes"] == 0
+        assert estado["cuotas_pagadas"] == 8
+
+    def test_un_fijo_de_un_pago_queda_pagado_aunque_el_monto_sea_distinto(self):
+        # La tarjeta: se carga $60.000 aproximado y el resumen viene de
+        # $57.300. Se cuenta el pago, no la suma: no queda "falta".
+        tarjeta = {"id": 1, "type": "compromiso", "tipo_compromiso": "fijo",
+                   "description": "tarjeta", "amount": 60000}
+
+        estado = atlas_main.commitment_status(tarjeta, [self._pago("2026-12-05", 57300)], self.HOY)
+
+        assert estado["pagado_este_mes"] is True
+        assert estado["falta_este_mes"] == 0
+
+    def test_monto_impar_la_ultima_parte_completa_lo_que_falta(self):
+        fijo = self._auto(amount=180001)
+
+        estado = atlas_main.commitment_status(fijo, [self._pago("2026-12-05", 90000)], self.HOY)
+
+        assert estado["falta_este_mes"] == 180001 - estado["monto_por_pago"]
+
+    def test_guardar_y_pagar_en_dos_partes(self):
+        with archivo_temporal():
+            auto = atlas_main.save_commitment("fijo", "auto", "180000", pagos_por_mes="2")
+            assert auto["pagos_por_mes"] == 2
+
+            atlas_main.save_payment(auto["id"], "90000")
+            atlas_main.save_payment(auto["id"], "90000")
+
+            with pytest.raises(ValueError, match="ya está pagado este mes"):
+                atlas_main.save_payment(auto["id"], "90000")
+
+    def test_un_pago_por_mes_no_guarda_el_campo(self):
+        with archivo_temporal():
+            fijo = atlas_main.save_commitment("fijo", "alquiler", "250000", pagos_por_mes="1")
+
+            assert "pagos_por_mes" not in fijo
+
+    @pytest.mark.parametrize("valor", ["0", "5", "dos"])
+    def test_pagos_por_mes_invalidos(self, valor):
+        with archivo_temporal():
+            with pytest.raises(ValueError):
+                atlas_main.save_commitment("fijo", "x", "100", pagos_por_mes=valor)

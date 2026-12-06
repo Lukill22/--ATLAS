@@ -974,6 +974,22 @@ class TestPagos:
             assert load_entries() == []
 
 
+    def test_fijo_en_dos_pagos_muestra_el_avance_y_la_mitad(self):
+        with archivo_temporal():
+            c = cliente()
+            c.post("/pagos/nuevo", data={"tipo": "fijo", "descripcion": "auto", "monto": "180000", "pagos_por_mes": "2"})
+            auto_id = load_entries()[0]["id"]
+
+            html = c.get("/").data.decode("utf-8")
+            assert "pago 1 de 2 este mes" in html
+            assert 'value="90000"' in html
+
+            c.post(f"/pagos/{auto_id}/pagar", data={"monto": "90000"})
+            html = c.get("/").data.decode("utf-8")
+            assert "pago 2 de 2 este mes" in html
+            assert "Falta pagar <strong" in html and "$90.000" in html
+
+
 class TestPaginaNotas:
     """Sprint 22: notas, ideas y tareas en su propia página, separadas de
     la plata (pedido de uso real)."""

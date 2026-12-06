@@ -30,6 +30,7 @@
     {% elif e.vencido %}<span class="pago-estado vencido">Vencido (el {{ e.vencimiento.day }})</span>
     {% elif e.vencimiento %}<span class="pago-estado pendiente">Vence el {{ e.vencimiento.day }}</span>
     {% else %}<span class="pago-estado pendiente">Pendiente este mes</span>{% endif %}
+    {% if e.pagos_por_mes > 1 and not e.terminado %} · {% if e.pagado_este_mes %}{{ e.pagos_por_mes }} pagos{% else %}pago {{ e.pagos_este_mes + 1 }} de {{ e.pagos_por_mes }}{% endif %} este mes{% endif %}
     {% if c.cuotas_total %} · cuota {{ e.cuotas_pagadas if (e.pagado_este_mes or e.terminado) else e.cuota_actual }} de {{ c.cuotas_total }}{% if not e.terminado %} · faltan {{ format_money(e.restante) }}{% endif %}{% endif %}
   </div>
   {% if c.cuotas_total %}
@@ -40,7 +41,7 @@
   <div class="pago-acciones">
     {% if not e.terminado and (c.tipo_compromiso == "deuda" or not e.pagado_este_mes) %}
     <form class="pago-pagar" method="post" action="{{ url_for('pagar_compromiso', entry_id=c.id) }}">
-      <input type="text" name="monto" inputmode="numeric" value="{{ e.saldo if c.tipo_compromiso == 'deuda' else c.amount }}" aria-label="Monto a pagar">
+      <input type="text" name="monto" inputmode="numeric" value="{{ e.saldo if c.tipo_compromiso == 'deuda' else (e.falta_este_mes if e.pagos_este_mes + 1 == e.pagos_por_mes else e.monto_por_pago) }}" aria-label="Monto a pagar">
       <button class="pago-boton" type="submit">Pagar</button>
     </form>
     {% endif %}
@@ -107,6 +108,14 @@
       </label>
       <label>Cuotas ya pagadas
         <input type="text" name="cuotas_pagadas" inputmode="numeric" placeholder="0">
+      </label>
+      <label>Pagos por mes
+        <select name="pagos_por_mes">
+          <option value="1">1 (todo junto)</option>
+          <option value="2">2 (cada dos semanas)</option>
+          <option value="3">3</option>
+          <option value="4">4 (semanal)</option>
+        </select>
       </label>
       <label class="check">
         <input type="checkbox" name="ya_pagado_este_mes" value="si">

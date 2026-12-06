@@ -305,8 +305,9 @@ def commitment_status(commitment: dict, entries: list[dict], today: date) -> dic
     mes: el mes nuevo empieza "pendiente" solo porque todavía no tiene
     pagos.
 
-    Fijo: "pagado_este_mes", "vencimiento" (fecha de este mes, si tiene
-    día), "vencido"; con cuotas, además "cuotas_pagadas", "cuota_actual"
+    Fijo: "pagado_este_mes", "pagos_este_mes" de "pagos_por_mes",
+    "monto_por_pago", "falta_este_mes", "vencimiento" (fecha de este mes,
+    si tiene día), "vencido"; con cuotas, además "cuotas_pagadas", "cuota_actual"
     y "restante" (lo que falta pagar en total). Deuda: "pagado", "saldo".
     En los dos: "terminado" (cuotas completas o deuda saldada).
     """
@@ -331,12 +332,32 @@ def commitment_status(commitment: dict, entries: list[dict], today: date) -> dic
             "terminado": saldo == 0,
         }
 
+    # Un fijo se puede pagar en partes dentro del mes (ej. la cuota del
+    # auto, la mitad cada dos semanas): el mes queda pagado al completar
+    # "pagos_por_mes" pagos. Se cuentan pagos y no se suman montos a
+    # propósito: la tarjeta varía todos los meses, y con la suma un
+    # resumen más bajo que lo cargado dejaría "falta" para siempre.
+    pagos_por_mes = commitment.get("pagos_por_mes", 1)
+    monto_por_pago = round(monto / pagos_por_mes)
     mes = today.strftime("%Y-%m")
-    pagado_este_mes = mes in commitment.get("meses_pagados_aparte", []) or any(
-        str(pago.get("created_at", "")).startswith(mes) for pago in pagos
+    pagos_este_mes = sum(
+        1 for pago in pagos if str(pago.get("created_at", "")).startswith(mes)
+    )
+    pagado_este_mes = (
+        mes in commitment.get("meses_pagados_aparte", [])
+        or pagos_este_mes >= pagos_por_mes
     )
 
-    estado = {"pagos": len(pagos), "pagado_este_mes": pagado_este_mes}
+    estado = {
+        "pagos": len(pagos),
+        "pagado_este_mes": pagado_este_mes,
+        "pagos_por_mes": pagos_por_mes,
+        "pagos_este_mes": min(pagos_este_mes, pagos_por_mes),
+        "monto_por_pago": monto_por_pago,
+        "falta_este_mes": 0
+        if pagado_este_mes
+        else monto - pagos_este_mes * monto_por_pago,
+    }
 
     dia = commitment.get("dia_vencimiento")
     vencimiento = _clamp_day(today.year, today.month, dia) if dia else None
@@ -346,7 +367,10 @@ def commitment_status(commitment: dict, entries: list[dict], today: date) -> dic
     cuotas_total = commitment.get("cuotas_total")
 
     if cuotas_total:
-        cuotas_pagadas = commitment.get("cuotas_pagadas_antes", 0) + len(pagos)
+        # Una cuota se completa con todos sus pagos del mes.
+        cuotas_pagadas = commitment.get("cuotas_pagadas_antes", 0) + (
+            len(pagos) // pagos_por_mes
+        )
         terminado = cuotas_pagadas >= cuotas_total
         estado.update(
             {
@@ -361,6 +385,7 @@ def commitment_status(commitment: dict, entries: list[dict], today: date) -> dic
         if terminado:
             estado["pagado_este_mes"] = True
             estado["vencido"] = False
+            estado["falta_este_mes"] = 0
     else:
         estado["terminado"] = False
 
