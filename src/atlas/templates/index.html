@@ -116,6 +116,18 @@
       flex-shrink: 0;
     }
     form.capturar button.enviar:active { filter: brightness(0.9); }
+    form.capturar { margin-bottom: 0.4rem; }
+    .otra-fecha { margin: 0 0 0.9rem 1rem; font-size: 0.8rem; color: var(--texto-3); }
+    .otra-fecha summary { cursor: pointer; color: var(--enlace); }
+    .otra-fecha label { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0.6rem 0 0; color: var(--texto-2); }
+    .otra-fecha input[type=date] {
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 0.25rem 0.4rem;
+      font-size: 0.85rem;
+      color-scheme: dark;
+    }
+    .otra-fecha-ayuda { font-size: 0.75rem; }
 
     /* Burbuja de confirmación de typo, y de respuesta a un comando */
     .pregunta, .respuesta {
@@ -542,11 +554,20 @@
     {% endfor %}
   {% endwith %}
 
-  <form class="capturar" method="post" action="{{ url_for('agregar') }}">
+  <form class="capturar" id="capturar" method="post" action="{{ url_for('agregar') }}">
     <input type="hidden" name="pagina" value="{{ pagina }}">
     <input type="text" name="texto" placeholder="{{ 'idea: …, tarea: …, o lo que sea' if pagina == 'notas' else 'gasto: 15000 nafta, ayuda, listar, lo que sea' }}" autofocus>
     <button class="enviar" type="submit" aria-label="Enviar">➤</button>
   </form>
+  {# Para cargar algo de otro día. Vacío = hoy. El campo se une al
+     formulario de arriba con form="capturar". #}
+  <details class="otra-fecha">
+    <summary>📅 Otra fecha</summary>
+    <label>Fecha del registro
+      <input type="date" name="fecha" form="capturar" max="{{ hoy }}">
+    </label>
+    <span class="otra-fecha-ayuda">Vacío = hoy. Para gastos, ingresos, notas, ideas y tareas.</span>
+  </details>
 
   {% if pendiente %}
   <div class="pregunta">
@@ -555,6 +576,7 @@
       <input type="hidden" name="texto_original" value="{{ pendiente.original }}">
       <input type="hidden" name="texto_corregido" value="{{ pendiente.corregido }}">
       <input type="hidden" name="pagina" value="{{ pagina }}">
+      <input type="hidden" name="fecha" value="{{ pendiente.fecha }}">
       <div class="acciones-pregunta">
         <button class="si" type="submit" name="respuesta" value="si">Sí</button>
         <button class="no" type="submit" name="respuesta" value="no">No, es una nota</button>

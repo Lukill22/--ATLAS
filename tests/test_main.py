@@ -2110,3 +2110,36 @@ class TestAssignMissingIds:
             save_entry("nota", "hola")
 
             assert atlas_main.assign_missing_ids() == 0
+
+
+class TestOtraFecha:
+    def test_gasto_con_fecha_de_otro_dia(self):
+        with archivo_temporal():
+            hace_tres = date.today() - timedelta(days=3)
+
+            entry = save_entry("gasto", "gasto: 5000 pan", fecha=hace_tres)
+
+            assert entry["created_at"].startswith(hace_tres.isoformat())
+
+    def test_cuenta_en_el_balance_de_ese_dia_y_no_en_el_de_hoy(self):
+        with archivo_temporal():
+            ayer = date.today() - timedelta(days=1)
+            save_entry("gasto", "gasto: 5000 pan", fecha=ayer)
+
+            assert atlas_main.calculate_balance(load_entries(), ayer)["expenses"] == 5000
+            assert atlas_main.calculate_balance(load_entries(), date.today())["expenses"] == 0
+
+    def test_no_acepta_fechas_futuras(self):
+        with archivo_temporal():
+            with pytest.raises(ValueError, match="futura"):
+                save_entry("gasto", "gasto: 5000 pan", fecha=date.today() + timedelta(days=1))
+
+            assert load_entries() == []
+
+    def test_un_recordatorio_ignora_la_fecha_de_carga(self):
+        with archivo_temporal():
+            entry = save_entry(
+                "recordatorio", "recordatorio: 19/10 08:00 algo", fecha=date.today() - timedelta(days=5)
+            )
+
+            assert entry["created_at"].startswith(date.today().isoformat())

@@ -252,8 +252,24 @@ def create_backup() -> Path | None:
     return backup_path
 
 
-def save_entry(entry_type: str, text: str, chat_id: int | None = None) -> dict:
+# Tipos que aceptan "otra fecha" al guardar. Un recordatorio ya tiene su
+# propia fecha (cuándo avisar) y el balance diario es una configuración:
+# para ellos la fecha de carga no significa nada.
+TYPES_WITH_CUSTOM_DATE = {"gasto", "ingreso", "nota", "idea", "tarea"}
+
+
+def save_entry(
+    entry_type: str,
+    text: str,
+    chat_id: int | None = None,
+    fecha: date | None = None,
+) -> dict:
     """Crea y guarda un registro nuevo.
+
+    fecha: para cargar algo de otro día (ej. un gasto de hace unos días),
+    así cuenta en el balance de ese día, semana y mes. Se guarda ese día
+    con la hora actual. No acepta fechas futuras. Solo para los tipos de
+    TYPES_WITH_CUSTOM_DATE; en el resto se ignora.
 
     chat_id identifica a quién avisarle si entry_type es "recordatorio" o
     "balance_diario" (solo el bot de Telegram puede avisar de verdad; la
@@ -271,9 +287,17 @@ def save_entry(entry_type: str, text: str, chat_id: int | None = None) -> dict:
 
         return set_daily_balance_config(hora, chat_id)
 
+    ahora = datetime.now()
+
+    if fecha is not None and entry_type in TYPES_WITH_CUSTOM_DATE:
+        if fecha > ahora.date():
+            raise ValueError("La fecha no puede ser futura.")
+
+        ahora = datetime.combine(fecha, ahora.time())
+
     entry = {
         "id": _next_id(load_entries()),
-        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "created_at": ahora.isoformat(timespec="seconds"),
         "type": entry_type,
         "text": text,
     }

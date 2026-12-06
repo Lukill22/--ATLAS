@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0
+
+- Web: "📅 Otra fecha" debajo del cuadro para escribir, para cargar algo de otro día (ej. un gasto de hace unos días). Así cuenta en el balance del día, semana y mes correctos y en la torta del mes que corresponde. Vacío = hoy; no acepta fechas futuras; vuelve a "hoy" después de guardar. El mensaje de guardado lo aclara ("con fecha 03/12/2026").
+- Aplica a gastos, ingresos, notas, ideas y tareas (`save_entry(..., fecha=...)`). Un recordatorio ya tiene su propia fecha y la ignora. Por ahora solo en la web.
+- 9 pruebas nuevas (461 en total).
+
 ## 0.27.0
 
 - Web: confirmar un borrado ya no cambia de pantalla: aparece una **burbuja** sobre la misma página (`<dialog>`) con lo que se va a borrar, "Cancelar" (elegido de entrada) y "Sí, borrar". Sirve para borrar uno, varios marcados y para "Quitar" un pago. Sin JavaScript sigue la página de confirmación de siempre. Pedido de uso real: cambiar de pantalla desenfocaba.

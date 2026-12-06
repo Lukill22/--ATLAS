@@ -57,6 +57,7 @@ from atlas.main import (  # noqa: E402
     mark_task_done,
     merge_categories,
     save_commitment,
+    TYPES_WITH_CUSTOM_DATE,
     save_entry,
     save_payment,
     set_entry_category,
@@ -329,6 +330,7 @@ def _render_index(
     return render_template(
         "index.html",
         pagina=pagina,
+        hoy=date.today().isoformat(),
         pagos=_datos_pagos(load_entries()) if pagina == "finanzas" else None,
         secciones=secciones,
         tab_activa=tab_activa,
@@ -366,12 +368,28 @@ def notas():
     return _render_index(pagina="notas")
 
 
-def _guardar_y_avisar(entry_type: str, texto: str) -> None:
+def _fecha_elegida(datos) -> date | None:
+    """La fecha del selector "Otra fecha" (AAAA-MM-DD), o None si no se
+    eligió ninguna (o no se entiende): entonces se guarda con la de hoy.
+    """
+
+    try:
+        return date.fromisoformat(datos.get("fecha", ""))
+    except ValueError:
+        return None
+
+
+def _guardar_y_avisar(entry_type: str, texto: str, fecha: date | None = None) -> None:
     """Guarda un registro y deja el resultado como mensaje flash."""
 
     try:
-        entry = save_entry(entry_type, texto)
-        flash(format_saved_message(entry_type, entry), "ok")
+        entry = save_entry(entry_type, texto, fecha=fecha)
+        mensaje = format_saved_message(entry_type, entry)
+
+        if fecha is not None and fecha != date.today() and entry_type in TYPES_WITH_CUSTOM_DATE:
+            mensaje += f" (con fecha {fecha.strftime('%d/%m/%Y')})"
+
+        flash(mensaje, "ok")
 
     except ValueError as error:
         flash(str(error), "error")
@@ -418,7 +436,11 @@ def agregar():
         if formato_sugerido is not None:
             texto_corregido = build_corrected_text(texto, formato_sugerido)
             return _render_index(
-                pendiente={"original": texto, "corregido": texto_corregido},
+                pendiente={
+                    "original": texto,
+                    "corregido": texto_corregido,
+                    "fecha": request.form.get("fecha", ""),
+                },
                 pagina=pagina,
             )
 
@@ -428,7 +450,7 @@ def agregar():
             entry_type = tipo_inferido
             texto = f"{tipo_inferido}: {texto}"
 
-    _guardar_y_avisar(entry_type, texto)
+    _guardar_y_avisar(entry_type, texto, _fecha_elegida(request.form))
 
     return _volver_a(pagina)
 
@@ -442,9 +464,11 @@ def confirmar_agregar():
     respuesta = request.form.get("respuesta", "")
 
     if respuesta == "si":
-        _guardar_y_avisar(detect_entry_type(texto_corregido), texto_corregido)
+        _guardar_y_avisar(
+            detect_entry_type(texto_corregido), texto_corregido, _fecha_elegida(request.form)
+        )
     else:
-        _guardar_y_avisar("nota", texto_original)
+        _guardar_y_avisar("nota", texto_original, _fecha_elegida(request.form))
 
     return _volver_a(_pagina_actual())
 

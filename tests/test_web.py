@@ -5,6 +5,8 @@ archivo_temporal() de conftest.py, así nunca tocan data/entries.jsonl ni
 data/memory.json reales.
 """
 
+from datetime import date, timedelta
+
 from conftest import archivo_temporal
 
 from atlas.main import load_entries, save_entry
@@ -1237,3 +1239,53 @@ def atlas_main_save_fijo():
     from atlas.main import save_commitment
 
     return save_commitment("fijo", "alquiler", "250000")
+
+
+class TestOtraFechaWeb:
+    def test_el_selector_esta_y_no_permite_futuro(self):
+        with archivo_temporal():
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert '<input type="date" name="fecha" form="capturar"' in html
+            assert f'max="{date.today().isoformat()}"' in html
+
+    def test_guardar_con_otra_fecha_y_avisarlo(self):
+        with archivo_temporal():
+            c = cliente()
+            ayer = date.today() - timedelta(days=1)
+
+            c.post("/agregar", data={"texto": "gasto: 5000 pan", "fecha": ayer.isoformat()})
+
+            assert load_entries()[0]["created_at"].startswith(ayer.isoformat())
+            html = c.get("/").data.decode("utf-8")
+            assert f"(con fecha {ayer.strftime('%d/%m/%Y')})" in html
+
+    def test_sin_fecha_se_guarda_hoy(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 5000 pan", "fecha": ""})
+
+            assert load_entries()[0]["created_at"].startswith(date.today().isoformat())
+
+    def test_fecha_futura_muestra_error_y_no_guarda(self):
+        with archivo_temporal():
+            c = cliente()
+            manana = date.today() + timedelta(days=1)
+
+            c.post("/agregar", data={"texto": "gasto: 5000 pan", "fecha": manana.isoformat()})
+
+            assert load_entries() == []
+            assert "La fecha no puede ser futura." in c.get("/").data.decode("utf-8")
+
+    def test_la_pregunta_de_typo_conserva_la_fecha(self):
+        with archivo_temporal():
+            ayer = (date.today() - timedelta(days=1)).isoformat()
+            c = cliente()
+
+            html = c.post("/agregar", data={"texto": "gastos 5000 pan", "fecha": ayer}).data.decode("utf-8")
+            assert f'<input type="hidden" name="fecha" value="{ayer}">' in html
+
+            c.post("/agregar/confirmar", data={
+                "texto_original": "gastos 5000 pan", "texto_corregido": "gasto: 5000 pan",
+                "respuesta": "si", "fecha": ayer,
+            })
+            assert load_entries()[0]["created_at"].startswith(ayer)
