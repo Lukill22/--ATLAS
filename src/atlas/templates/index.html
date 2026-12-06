@@ -57,19 +57,28 @@
       box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
     }
     h1 { margin: 0; font-size: 1.4rem; }
-    .marca .ir-pagos {
-      margin-left: auto;
-      flex-shrink: 0;
-      background: var(--superficie);
+    /* Menú de páginas: Plata · Pagos · Notas. */
+    nav.menu {
+      display: flex;
+      gap: 0.3rem;
+      background: var(--superficie-2);
       border: 1px solid var(--borde);
       border-radius: 999px;
-      padding: 0.35rem 0.9rem;
-      color: var(--texto);
+      padding: 0.25rem;
+      margin-bottom: 0.9rem;
+    }
+    nav.menu a {
+      flex: 1;
+      text-align: center;
+      padding: 0.4rem 0.6rem;
+      border-radius: 999px;
+      color: var(--texto-2);
       text-decoration: none;
       font-size: 0.9rem;
       font-weight: 500;
     }
-    .marca .ir-pagos:hover { background: var(--hover); }
+    nav.menu a:hover { background: var(--hover); }
+    nav.menu a.activo { background: var(--marca); color: white; }
     .subtitulo { color: var(--texto-3); margin: 0.1rem 0 0; font-size: 0.85rem; }
 
     .flash { padding: 0.6rem 0.8rem; border-radius: 10px; margin-bottom: 0.8rem; font-size: 0.9rem; }
@@ -409,8 +418,13 @@
       <h1>Atlas</h1>
       <p class="subtitulo">Interfaz web local — entiende los mismos comandos que la terminal.</p>
     </div>
-    <a class="ir-pagos" href="{{ url_for('pagos') }}">Pagos ›</a>
   </div>
+
+  <nav class="menu">
+    <a href="{{ url_for('index') }}" class="{{ 'activo' if pagina == 'plata' else '' }}">Plata</a>
+    <a href="{{ url_for('pagos') }}">Pagos</a>
+    <a href="{{ url_for('notas') }}" class="{{ 'activo' if pagina == 'notas' else '' }}">Notas</a>
+  </nav>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for categoria, mensaje in messages %}
@@ -419,7 +433,8 @@
   {% endwith %}
 
   <form class="capturar" method="post" action="{{ url_for('agregar') }}">
-    <input type="text" name="texto" placeholder="gasto: 15000 nafta, ayuda, listar, lo que sea" autofocus>
+    <input type="hidden" name="pagina" value="{{ pagina }}">
+    <input type="text" name="texto" placeholder="{{ 'idea: …, tarea: …, o lo que sea' if pagina == 'notas' else 'gasto: 15000 nafta, ayuda, listar, lo que sea' }}" autofocus>
     <button class="enviar" type="submit" aria-label="Enviar">➤</button>
   </form>
 
@@ -429,6 +444,7 @@
     <form method="post" action="{{ url_for('confirmar_agregar') }}">
       <input type="hidden" name="texto_original" value="{{ pendiente.original }}">
       <input type="hidden" name="texto_corregido" value="{{ pendiente.corregido }}">
+      <input type="hidden" name="pagina" value="{{ pagina }}">
       <div class="acciones-pregunta">
         <button class="si" type="submit" name="respuesta" value="si">Sí</button>
         <button class="no" type="submit" name="respuesta" value="no">No, es una nota</button>
@@ -444,6 +460,7 @@
   </details>
   {% endif %}
 
+  {% if pagina == "plata" %}
   <div class="resumen">
     <div class="chip">
       <div class="etiqueta">Hoy</div>
@@ -462,11 +479,13 @@
       <div class="valor {{ 'negativo' if balance_total.balance < 0 else '' }}">{{ format_money(balance_total.balance) }}</div>
     </div>
   </div>
+  {% endif %}
 
+  {% set esta_pagina = "notas" if pagina == "notas" else "index" %}
   <div class="periodo">
-    <a href="{{ url_for('index') }}" class="{{ 'activo' if not periodo else '' }}">Todo</a>
-    <a href="{{ url_for('index', periodo='hoy') }}" class="{{ 'activo' if periodo == 'hoy' else '' }}">Hoy</a>
-    <a href="{{ url_for('index', periodo='mes') }}" class="{{ 'activo' if periodo == 'mes' else '' }}">Este mes</a>
+    <a href="{{ url_for(esta_pagina) }}" class="{{ 'activo' if not periodo else '' }}">Todo</a>
+    <a href="{{ url_for(esta_pagina, periodo='hoy') }}" class="{{ 'activo' if periodo == 'hoy' else '' }}">Hoy</a>
+    <a href="{{ url_for(esta_pagina, periodo='mes') }}" class="{{ 'activo' if periodo == 'mes' else '' }}">Este mes</a>
   </div>
 
   {% macro barra_categorias(items, titulo, vacio_texto, tipo, categorias_existentes, torta) %}
@@ -520,8 +539,10 @@
   </div>
   {% endmacro %}
 
+  {% if pagina == "plata" %}
   {{ barra_categorias(categorias_gasto, "Gastos por categoría", "Todavía no hay gastos.", "gasto", categorias_existentes_gasto, torta_gasto) }}
   {{ barra_categorias(categorias_ingreso, "Ingresos por categoría", "Todavía no hay ingresos.", "ingreso", categorias_existentes_ingreso, torta_ingreso) }}
+  {% endif %}
 
   <div class="tabs">
     {% for seccion in secciones %}

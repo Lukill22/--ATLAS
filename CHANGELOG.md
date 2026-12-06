@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0
+
+- Web: notas, ideas, tareas, recordatorios y balance diario pasan a su propia página, **Notas** (`/notas`). La principal queda solo para la plata (balances, tortas, gastos e ingresos). Pedido de uso real: las notas e ideas mezcladas con los ingresos no se distinguían.
+- Menú arriba en las tres páginas: Plata · Pagos · Notas (reemplaza el botón "Pagos ›").
+- El cuadro para escribir está en las dos; después de guardar (o de un comando como `ayuda`) te quedás en la página donde estabas. Marcar una tarea como hecha o borrar una nota vuelve a Notas.
+- Los registros siguen colapsados detrás de "Ver registros" (pedido anterior); en Notas se muestran hasta 30 por tipo en vez de 10.
+- 9 pruebas nuevas (424 en total).
+
 ## 0.22.0
 
 - Web: página nueva **Pagos** (`/pagos`, con un botón "Pagos ›" arriba en la principal) para gastos fijos y deudas.

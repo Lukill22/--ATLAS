@@ -355,6 +355,15 @@ se cuenta dos veces). Quedan para después de usarlo: comando en el bot de
 Telegram y avisos antes del vencimiento. 415 pruebas automatizadas en
 total.
 
+### Sprint 22: notas separadas de la plata — terminado
+
+Uso real: en la web, las pestañas de notas e ideas estaban debajo de las
+tortas y se sentían mezcladas con los ingresos (en los datos reales hay
+más notas que movimientos de plata). Ahora hay tres páginas con un menú:
+Plata (la principal), Pagos y Notas. Plata y Notas usan la misma
+plantilla (`index.html`, con `pagina`), para no mantener dos copias. 424
+pruebas automatizadas en total.
+
 ## Funciones actuales
 
 ```text

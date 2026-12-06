@@ -205,22 +205,52 @@ app = Flask(__name__)
 app.secret_key = "atlas-local-dev"
 
 
-# Orden y etiqueta de cada sección. Mismo orden que HELP_TEXT.
-_SECCIONES = [
-    ("gasto", "Gastos"),
-    ("ingreso", "Ingresos"),
-    ("tarea", "Tareas"),
-    ("idea", "Ideas"),
-    ("nota", "Notas"),
-    ("recordatorio", "Recordatorios"),
-    ("balance_diario", "Balance diario"),
-]
+# Orden y etiqueta de cada sección, repartidas en dos páginas: la plata
+# en la principal y lo demás en /notas (pedido de uso real: las notas e
+# ideas mezcladas con los ingresos no se distinguían). Mismo orden que
+# HELP_TEXT.
+_SECCIONES_POR_PAGINA = {
+    "plata": [
+        ("gasto", "Gastos"),
+        ("ingreso", "Ingresos"),
+    ],
+    "notas": [
+        ("tarea", "Tareas"),
+        ("idea", "Ideas"),
+        ("nota", "Notas"),
+        ("recordatorio", "Recordatorios"),
+        ("balance_diario", "Balance diario"),
+    ],
+}
 
-_MAX_POR_SECCION = 10
+# En Notas se muestran más: es lo único que hay en esa página, no un
+# detalle debajo de los balances. (Igual arrancan colapsadas detrás de
+# "Ver registros", como en la principal: pedido explícito del usuario.)
+_MAX_POR_SECCION = {"plata": 10, "notas": 30}
+
+_TIPOS_DE_NOTAS = {tipo for tipo, _ in _SECCIONES_POR_PAGINA["notas"]}
 
 
-def _render_index(pendiente=None, respuesta=None, respuesta_es_ayuda=False):
-    """Arma el panel principal, dividido en una sección por tipo.
+def _pagina_actual() -> str:
+    """Desde qué página se mandó un formulario ("plata" o "notas"), para
+    volver a la misma después de guardar en vez de saltar siempre a la
+    principal.
+    """
+
+    pagina = request.values.get("pagina", "")
+    return pagina if pagina in _SECCIONES_POR_PAGINA else "plata"
+
+
+def _volver_a(pagina: str):
+    return redirect(url_for("notas" if pagina == "notas" else "index"))
+
+
+def _render_index(
+    pendiente=None, respuesta=None, respuesta_es_ayuda=False, pagina="plata"
+):
+    """Arma la página principal (pagina="plata") o la de notas
+    (pagina="notas"): la misma plantilla, con una sección por tipo. Los
+    balances y las tortas solo se muestran en la de plata.
 
     pendiente: dict {"original": ..., "corregido": ...} que hace aparecer
     la burbuja de confirmación de typo en vez de guardar directo.
@@ -277,18 +307,21 @@ def _render_index(pendiente=None, respuesta=None, respuesta_es_ayuda=False):
 
     secciones = []
 
-    for tipo, etiqueta in _SECCIONES:
+    maximo = _MAX_POR_SECCION[pagina]
+
+    for tipo, etiqueta in _SECCIONES_POR_PAGINA[pagina]:
         de_este_tipo = [entry for entry in entries if entry.get("type") == tipo]
         secciones.append(
             {
                 "tipo": tipo,
                 "etiqueta": etiqueta,
-                "entries": list(reversed(de_este_tipo[-_MAX_POR_SECCION:])),
+                "entries": list(reversed(de_este_tipo[-maximo:])),
             }
         )
 
     return render_template(
         "index.html",
+        pagina=pagina,
         secciones=secciones,
         periodo=periodo,
         pendiente=pendiente,
@@ -316,6 +349,13 @@ def index():
     return _render_index()
 
 
+@app.route("/notas")
+def notas():
+    """Tareas, ideas, notas y recordatorios, separados de la plata."""
+
+    return _render_index(pagina="notas")
+
+
 def _guardar_y_avisar(entry_type: str, texto: str) -> None:
     """Guarda un registro y deja el resultado como mensaje flash."""
 
@@ -339,9 +379,10 @@ def agregar():
     """
 
     texto = request.form.get("texto", "").strip()
+    pagina = _pagina_actual()
 
     if not texto:
-        return redirect(url_for("index"))
+        return _volver_a(pagina)
 
     resultado_comando = handle_command(texto)
 
@@ -356,6 +397,7 @@ def agregar():
         return _render_index(
             respuesta=resultado_comando["respuesta"],
             respuesta_es_ayuda=resultado_comando.get("es_ayuda", False),
+            pagina=pagina,
         )
 
     entry_type = detect_entry_type(texto)
@@ -366,7 +408,8 @@ def agregar():
         if formato_sugerido is not None:
             texto_corregido = build_corrected_text(texto, formato_sugerido)
             return _render_index(
-                pendiente={"original": texto, "corregido": texto_corregido}
+                pendiente={"original": texto, "corregido": texto_corregido},
+                pagina=pagina,
             )
 
         tipo_inferido = infer_amount_type(texto)
@@ -377,7 +420,7 @@ def agregar():
 
     _guardar_y_avisar(entry_type, texto)
 
-    return redirect(url_for("index"))
+    return _volver_a(pagina)
 
 
 @app.route("/agregar/confirmar", methods=["POST"])
@@ -393,7 +436,19 @@ def confirmar_agregar():
     else:
         _guardar_y_avisar("nota", texto_original)
 
-    return redirect(url_for("index"))
+    return _volver_a(_pagina_actual())
+
+
+def _pagina_de(entry: dict | None) -> str:
+    """La página donde vive un registro (para volver ahí después de
+    borrarlo o al cancelar)."""
+
+    tipo = (entry or {}).get("type")
+
+    if tipo == "compromiso":
+        return "pagos"
+
+    return "notas" if tipo in _TIPOS_DE_NOTAS else "index"
 
 
 @app.route("/borrar/<int:entry_id>")
@@ -413,6 +468,7 @@ def confirmar_borrado(entry_id):
     return render_template(
         "confirmar_borrado.html",
         entry=entry,
+        volver=_pagina_de(entry),
         format_entry_summary=format_entry_summary,
     )
 
@@ -422,14 +478,13 @@ def borrar(entry_id):
     """Borra de verdad, solo llega acá después de confirmar."""
 
     entry = find_entry(entry_id)
-    era_compromiso = entry is not None and entry.get("type") == "compromiso"
 
     if delete_entry(entry_id):
         flash(f"Borré el registro #{entry_id}.", "ok")
     else:
         flash(f"El registro #{entry_id} ya no existía.", "error")
 
-    return redirect(url_for("pagos" if era_compromiso else "index"))
+    return redirect(url_for(_pagina_de(entry)))
 
 
 @app.route("/tareas/<int:entry_id>/hecha", methods=["POST"])
@@ -445,7 +500,7 @@ def hecha(entry_id):
     else:
         flash(f"No encontré ninguna tarea con id #{entry_id}.", "error")
 
-    return redirect(url_for("index"))
+    return redirect(url_for("notas"))
 
 
 @app.route("/categoria/<int:entry_id>", methods=["POST"])

@@ -140,7 +140,7 @@ class TestIndex:
             cliente().post("/agregar", data={"texto": "tarea: comprar arroz"})
             cliente().post("/agregar", data={"texto": "idea: mejorar atlas"})
 
-            html = cliente().get("/").data.decode("utf-8")
+            html = cliente().get("/notas").data.decode("utf-8")
 
             # Cada registro aparece dentro del panel de pestaña de su
             # propio tipo, no en el de otro tipo. Se busca el div real
@@ -184,7 +184,7 @@ class TestIndex:
             )
             cliente().post("/agregar", data={"texto": "balance diario: 23:00"})
 
-            html = cliente().get("/").data.decode("utf-8")
+            html = cliente().get("/notas").data.decode("utf-8")
 
             assert 'class="tab-panel panel-recordatorio"' in html
             assert 'class="tab-panel panel-balance_diario"' in html
@@ -222,7 +222,7 @@ class TestIndex:
                 encoding="utf-8",
             )
 
-            respuesta = cliente().get("/")
+            respuesta = cliente().get("/notas")
 
             assert respuesta.status_code == 200
             assert b"tomar mates" in respuesta.data
@@ -959,3 +959,80 @@ class TestPagos:
 
             assert respuesta.headers["Location"].endswith("/pagos")
             assert load_entries() == []
+
+
+class TestPaginaNotas:
+    """Sprint 22: notas, ideas y tareas en su propia página, separadas de
+    la plata (pedido de uso real)."""
+
+    def test_la_principal_no_muestra_notas_ni_ideas(self):
+        with archivo_temporal():
+            save_entry("idea", "idea: modulo de estudio")
+            save_entry("gasto", "gasto: 5000 pan")
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert "modulo de estudio" not in html
+            assert 'class="tab-panel panel-idea"' not in html
+            assert 'class="tab-panel panel-gasto"' in html
+
+    def test_notas_no_muestra_balances_ni_tortas(self):
+        with archivo_temporal():
+            save_entry("idea", "idea: modulo de estudio")
+            save_entry("gasto", "gasto: 5000 pan")
+
+            html = cliente().get("/notas").data.decode("utf-8")
+
+            assert "modulo de estudio" in html
+            assert "Gastos por categoría" not in html
+            assert 'class="tab-panel panel-gasto"' not in html
+            assert '<div class="resumen">' not in html
+
+    def test_menu_en_las_tres_paginas(self):
+        with archivo_temporal():
+            for ruta in ("/", "/notas", "/pagos"):
+                html = cliente().get(ruta).data.decode("utf-8")
+
+                assert '<nav class="menu">' in html
+                assert 'href="/notas"' in html and 'href="/pagos"' in html
+
+    def test_guardar_desde_notas_vuelve_a_notas(self):
+        with archivo_temporal():
+            respuesta = cliente().post("/agregar", data={"texto": "idea: algo", "pagina": "notas"})
+
+            assert respuesta.headers["Location"].endswith("/notas")
+
+    def test_guardar_desde_la_principal_vuelve_a_la_principal(self):
+        with archivo_temporal():
+            respuesta = cliente().post("/agregar", data={"texto": "gasto: 100 pan"})
+
+            assert respuesta.headers["Location"].endswith("/")
+
+    def test_una_pagina_inventada_vuelve_a_la_principal(self):
+        with archivo_temporal():
+            respuesta = cliente().post("/agregar", data={"texto": "idea: x", "pagina": "http://otro.sitio"})
+
+            assert respuesta.headers["Location"].endswith("/")
+
+    def test_marcar_tarea_hecha_vuelve_a_notas(self):
+        with archivo_temporal():
+            tarea = save_entry("tarea", "tarea: comprar arroz")
+
+            respuesta = cliente().post(f"/tareas/{tarea['id']}/hecha")
+
+            assert respuesta.headers["Location"].endswith("/notas")
+
+    def test_borrar_una_nota_vuelve_a_notas_y_un_gasto_a_la_principal(self):
+        with archivo_temporal():
+            nota = save_entry("nota", "llamar al banco")
+            gasto = save_entry("gasto", "gasto: 100 pan")
+
+            assert cliente().post(f"/borrar/{nota['id']}").headers["Location"].endswith("/notas")
+            assert cliente().post(f"/borrar/{gasto['id']}").headers["Location"].endswith("/")
+
+    def test_comando_desde_notas_responde_en_notas(self):
+        with archivo_temporal():
+            html = cliente().post("/agregar", data={"texto": "ayuda", "pagina": "notas"}).data.decode("utf-8")
+
+            assert "Ver comandos disponibles" in html
+            assert '<input type="hidden" name="pagina" value="notas">' in html
