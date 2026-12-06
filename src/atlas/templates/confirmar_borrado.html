@@ -6,24 +6,28 @@
   <title>Atlas — confirmar borrado</title>
   <style>
     :root {
-      /* Tema claro suave: sin blanco puro, para que no encandile. */
-      --fondo: #e7e4dd;
-      --superficie: #f3f1ec;
-      --superficie-2: #ebe8e1;
-      --hover: #e4e0f2;
-      --borde: #d5d1c7;
-      --texto: #2b2a27;
-      --texto-2: #4a4843;
-      --texto-3: #6f6c64;
-      --marca: #4f46e5; --marca-oscuro: #4338ca; --peligro: #e11d48; }
+      /* Tema oscuro suave: gris casi neutro, no negro ni gris muy
+         oscuro, con un degradé apenas violeta (el color de Atlas). */
+      --fondo: #3d3d41;
+      --fondo-degrade: linear-gradient(160deg, #434346 0%, #3b3b3f 55%, #3e3b43 100%);
+      --superficie: #4c4c51;
+      --superficie-2: #444448;
+      --hover: #5a5a61;
+      --borde: #616167;
+      --texto: #eeeeef;
+      --texto-2: #d4d4d7;
+      --texto-3: #aaaab0;
+      --enlace: #b4bcfd;
+      --sombra: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --marca: #6366f1; --marca-oscuro: #4f46e5; --peligro: #e11d48; }
     * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--fondo) var(--fondo-degrade) fixed; }
     body {
       font-family: system-ui, sans-serif;
       max-width: 480px;
       margin: 3rem auto;
       padding: 0 1rem;
       color: var(--texto);
-      background: var(--fondo);
     }
     .marca { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 1.2rem; }
     .marca .logo {
@@ -48,7 +52,7 @@
       padding: 0.9rem 1rem;
       margin: 0 0 1.5rem;
       word-break: break-word;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--sombra);
       font-size: 0.95rem;
     }
     .registro .meta { color: var(--texto-3); font-size: 0.8rem; margin-top: 0.3rem; }

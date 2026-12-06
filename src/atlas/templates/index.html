@@ -6,19 +6,23 @@
   <title>Atlas</title>
   <style>
     :root {
-      /* Tema claro suave: sin blanco puro, para que no encandile. */
-      --fondo: #e7e4dd;
-      --superficie: #f3f1ec;
-      --superficie-2: #ebe8e1;
-      --hover: #e4e0f2;
-      --borde: #d5d1c7;
-      --texto: #2b2a27;
-      --texto-2: #4a4843;
-      --texto-3: #6f6c64;
-      --marca: #4f46e5;
-      --marca-oscuro: #4338ca;
-      --accent-gasto: #e11d48;
-      --accent-ingreso: #10b981;
+      /* Tema oscuro suave: gris casi neutro, no negro ni gris muy
+         oscuro, con un degradé apenas violeta (el color de Atlas). */
+      --fondo: #3d3d41;
+      --fondo-degrade: linear-gradient(160deg, #434346 0%, #3b3b3f 55%, #3e3b43 100%);
+      --superficie: #4c4c51;
+      --superficie-2: #444448;
+      --hover: #5a5a61;
+      --borde: #616167;
+      --texto: #eeeeef;
+      --texto-2: #d4d4d7;
+      --texto-3: #aaaab0;
+      --enlace: #b4bcfd;
+      --sombra: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --marca: #6366f1;
+      --marca-oscuro: #4f46e5;
+      --accent-gasto: #fb7185;
+      --accent-ingreso: #34d399;
       --accent-tarea: #f59e0b;
       --accent-idea: #8b5cf6;
       --accent-nota: #64748b;
@@ -26,6 +30,7 @@
       --accent-balance_diario: #14b8a6;
     }
     * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--fondo) var(--fondo-degrade) fixed; }
     input, select { background: var(--superficie-2); color: var(--texto); }
     body {
       font-family: system-ui, sans-serif;
@@ -33,7 +38,6 @@
       margin: 1.5rem auto;
       padding: 0 1rem 2rem;
       color: var(--texto);
-      background: var(--fondo);
     }
 
     /* Marca */
@@ -56,8 +60,8 @@
     .subtitulo { color: var(--texto-3); margin: 0.1rem 0 0; font-size: 0.85rem; }
 
     .flash { padding: 0.6rem 0.8rem; border-radius: 10px; margin-bottom: 0.8rem; font-size: 0.9rem; }
-    .flash.ok { background: #d9e8d9; color: #1e4620; }
-    .flash.error { background: #f0dad6; color: #7a1a1a; }
+    .flash.ok { background: #2f5244; color: #c8f2da; }
+    .flash.error { background: #5f3341; color: #ffd6dc; }
 
     /* Composer tipo chat */
     form.capturar {
@@ -99,10 +103,10 @@
       padding: 0.7rem 1rem;
       margin-bottom: 0.9rem;
       font-size: 0.95rem;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--sombra);
     }
     .respuesta summary { cursor: pointer; font-weight: 500; font-size: 0.9rem; }
-    .respuesta summary::marker { color: var(--marca); }
+    .respuesta summary::marker { color: var(--enlace); }
     .respuesta-contenido {
       white-space: pre-wrap;
       font-family: ui-monospace, monospace;
@@ -129,7 +133,7 @@
       background: var(--superficie);
       border-radius: 14px;
       padding: 0.55rem 0.9rem;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--sombra);
     }
     .resumen .chip .etiqueta { font-size: 0.75rem; color: var(--texto-3); }
     .resumen .chip .valor { font-size: 1.1rem; font-weight: 600; color: var(--accent-ingreso); }
@@ -203,7 +207,7 @@
       border-radius: 14px;
       padding: 0.8rem;
       margin-bottom: 0.5rem;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--sombra);
     }
     .torta {
       position: relative;
@@ -259,7 +263,7 @@
       flex-shrink: 0;
     }
     .unir-categorias { margin-top: 0.3rem; font-size: 0.8rem; }
-    .unir-categorias summary { cursor: pointer; color: var(--marca); font-weight: 500; }
+    .unir-categorias summary { cursor: pointer; color: var(--enlace); font-weight: 500; }
     .unir-categorias form {
       display: flex;
       align-items: center;
@@ -290,14 +294,14 @@
       color: var(--texto-2);
       margin-bottom: 0.6rem;
     }
-    .lista-registros summary::marker { color: var(--marca); }
+    .lista-registros summary::marker { color: var(--enlace); }
     .feed { display: flex; flex-direction: column; gap: 0.5rem; }
     .tarjeta {
       background: var(--superficie);
       border-radius: 14px;
       border-left: 4px solid var(--borde);
       padding: 0.6rem 0.9rem;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      box-shadow: var(--sombra);
       display: flex;
       justify-content: space-between;
       align-items: flex-start;

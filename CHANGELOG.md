@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1
+
+- Web: tema oscuro suave (gris casi neutro, con un degradé apenas violeta) en vez del claro, en las tres páginas. Verde y rojo de los montos más claros, para que se lean sobre fondo oscuro. Pedido de uso real: el fondo claro se veía "todo blanco".
+
 ## 0.21.0
 
 - Web: "Gastos por categoría" e "Ingresos por categoría" ahora son una torta (dona) con el total en el centro, en vez de la barra apilada. Sigue sin JavaScript (`conic-gradient` armado en `web.py`).

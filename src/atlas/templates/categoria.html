@@ -6,17 +6,22 @@
   <title>Atlas — {{ nombre }}</title>
   <style>
     :root {
-      /* Tema claro suave: sin blanco puro, para que no encandile. */
-      --fondo: #e7e4dd;
-      --superficie: #f3f1ec;
-      --superficie-2: #ebe8e1;
-      --hover: #e4e0f2;
-      --borde: #d5d1c7;
-      --texto: #2b2a27;
-      --texto-2: #4a4843;
-      --texto-3: #6f6c64;
-      --marca: #4f46e5; --marca-oscuro: #4338ca; }
+      /* Tema oscuro suave: gris casi neutro, no negro ni gris muy
+         oscuro, con un degradé apenas violeta (el color de Atlas). */
+      --fondo: #3d3d41;
+      --fondo-degrade: linear-gradient(160deg, #434346 0%, #3b3b3f 55%, #3e3b43 100%);
+      --superficie: #4c4c51;
+      --superficie-2: #444448;
+      --hover: #5a5a61;
+      --borde: #616167;
+      --texto: #eeeeef;
+      --texto-2: #d4d4d7;
+      --texto-3: #aaaab0;
+      --enlace: #b4bcfd;
+      --sombra: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --marca: #6366f1; --marca-oscuro: #4f46e5; }
     * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--fondo) var(--fondo-degrade) fixed; }
     input, select { background: var(--superficie-2); color: var(--texto); }
     body {
       font-family: system-ui, sans-serif;
@@ -24,11 +29,10 @@
       margin: 1.5rem auto;
       padding: 0 1rem 2rem;
       color: var(--texto);
-      background: var(--fondo);
     }
     a.volver {
       display: inline-block;
-      color: var(--marca);
+      color: var(--enlace);
       text-decoration: none;
       font-size: 0.9rem;
       margin-bottom: 0.8rem;
@@ -39,7 +43,7 @@
       border-left: 6px solid {{ color }};
       padding: 0.8rem 1rem;
       margin-bottom: 0.9rem;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--sombra);
     }
     .encabezado .tipo { font-size: 0.75rem; color: var(--texto-3); }
     .encabezado h1 { margin: 0.1rem 0 0.3rem; font-size: 1.3rem; overflow-wrap: anywhere; }
@@ -48,8 +52,8 @@
     .ayuda { color: var(--texto-3); font-size: 0.85rem; margin: 0 0 0.9rem; }
 
     .flash { padding: 0.6rem 0.8rem; border-radius: 10px; margin-bottom: 0.8rem; font-size: 0.9rem; }
-    .flash.ok { background: #d9e8d9; color: #1e4620; }
-    .flash.error { background: #f0dad6; color: #7a1a1a; }
+    .flash.ok { background: #2f5244; color: #c8f2da; }
+    .flash.error { background: #5f3341; color: #ffd6dc; }
 
     .feed { display: flex; flex-direction: column; gap: 0.5rem; }
     .tarjeta {
@@ -57,7 +61,7 @@
       border-radius: 14px;
       border-left: 4px solid {{ color }};
       padding: 0.6rem 0.9rem;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      box-shadow: var(--sombra);
     }
     .tarjeta .registro { overflow-wrap: anywhere; }
     .tarjeta .registro strong { margin-right: 0.3rem; }
@@ -74,7 +78,7 @@
     }
     .reasignar summary::-webkit-details-marker { display: none; }
     .reasignar summary::after { content: " ›"; }
-    .reasignar[open] summary { color: var(--marca); }
+    .reasignar[open] summary { color: var(--enlace); }
     .reasignar form { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
     .reasignar select, .reasignar input[type=text] {
       flex: 1;

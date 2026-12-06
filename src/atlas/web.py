@@ -136,7 +136,7 @@ def _gradiente_torta(items: list[dict]) -> str:
     total = sum(item["total"] for item in items)
 
     if not total:
-        return "#ebe8e1"
+        return "#444448"
 
     tramos = []
     acumulado = 0.0
