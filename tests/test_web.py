@@ -1246,8 +1246,9 @@ class TestOtraFechaWeb:
         with archivo_temporal():
             html = cliente().get("/").data.decode("utf-8")
 
-            assert '<input type="date" name="fecha" form="capturar"' in html
-            assert f'max="{date.today().isoformat()}"' in html
+            assert f'<input type="date" name="fecha" max="{date.today().isoformat()}"' in html
+            # El ícono arranca escondido: lo muestra el script.
+            assert '<button type="button" class="calendario"' in html and "hidden>📅</button>" in html
 
     def test_guardar_con_otra_fecha_y_avisarlo(self):
         with archivo_temporal():

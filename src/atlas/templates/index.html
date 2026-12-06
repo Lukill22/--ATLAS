@@ -116,18 +116,45 @@
       flex-shrink: 0;
     }
     form.capturar button.enviar:active { filter: brightness(0.9); }
-    form.capturar { margin-bottom: 0.4rem; }
-    .otra-fecha { margin: 0 0 0.9rem 1rem; font-size: 0.8rem; color: var(--texto-3); }
-    .otra-fecha summary { cursor: pointer; color: var(--enlace); }
-    .otra-fecha label { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0.6rem 0 0; color: var(--texto-2); }
-    .otra-fecha input[type=date] {
+    form.capturar .fecha-registro { position: relative; display: flex; align-items: center; flex-shrink: 0; }
+    form.capturar .fecha-registro input[type=date] {
       border: 1px solid var(--borde);
       border-radius: 8px;
-      padding: 0.25rem 0.4rem;
-      font-size: 0.85rem;
+      padding: 0.2rem 0.3rem;
+      font-size: 0.8rem;
+      max-width: 8.5rem;
       color-scheme: dark;
     }
-    .otra-fecha-ayuda { font-size: 0.75rem; }
+    /* Con JavaScript el campo queda invisible debajo del ícono: el
+       calendario se abre desde ahí (showPicker) y aparece al lado. */
+    form.capturar .fecha-registro.con-js input[type=date] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      max-width: none;
+      padding: 0;
+      border: none;
+    }
+    form.capturar .calendario {
+      border: none;
+      background: transparent;
+      color: var(--texto-3);
+      font-size: 1rem;
+      padding: 0.3rem 0.45rem;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      opacity: 0.75;
+    }
+    form.capturar .calendario:hover { opacity: 1; background: var(--hover); }
+    form.capturar .calendario.elegida {
+      opacity: 1;
+      background: var(--superficie-2);
+      border: 1px solid var(--marca);
+      color: var(--texto);
+      font-size: 0.8rem;
+    }
 
     /* Burbuja de confirmación de typo, y de respuesta a un comando */
     .pregunta, .respuesta {
@@ -557,18 +584,15 @@
   <form class="capturar" id="capturar" method="post" action="{{ url_for('agregar') }}">
     <input type="hidden" name="pagina" value="{{ pagina }}">
     <input type="text" name="texto" placeholder="{{ 'idea: …, tarea: …, o lo que sea' if pagina == 'notas' else 'gasto: 15000 nafta, ayuda, listar, lo que sea' }}" autofocus>
+    {# Otra fecha (para cargar algo de otro día; vacío = hoy). Con
+       JavaScript es un ícono que abre el calendario del navegador y
+       muestra la fecha elegida; sin JavaScript, el campo de fecha común. #}
+    <span class="fecha-registro">
+      <button type="button" class="calendario" title="Cargar con otra fecha" aria-label="Cargar con otra fecha" hidden>📅</button>
+      <input type="date" name="fecha" max="{{ hoy }}" aria-label="Fecha del registro (vacío = hoy)">
+    </span>
     <button class="enviar" type="submit" aria-label="Enviar">➤</button>
   </form>
-  {# Para cargar algo de otro día. Vacío = hoy. El campo se une al
-     formulario de arriba con form="capturar". #}
-  <details class="otra-fecha">
-    <summary>📅 Otra fecha</summary>
-    <label>Fecha del registro
-      <input type="date" name="fecha" form="capturar" max="{{ hoy }}">
-    </label>
-    <span class="otra-fecha-ayuda">Vacío = hoy. Para gastos, ingresos, notas, ideas y tareas.</span>
-  </details>
-
   {% if pendiente %}
   <div class="pregunta">
     ¿Quisiste escribir <strong>"{{ pendiente.corregido }}"</strong>?

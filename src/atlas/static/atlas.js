@@ -115,3 +115,45 @@ document.querySelectorAll("form.lote").forEach(function (lote) {
     });
   });
 })();
+
+// Otra fecha: el ícono 📅 abre el calendario del navegador y, si se
+// elige un día, lo muestra ("📅 3/12") para que se vea que no es hoy.
+(function () {
+  var contenedor = document.querySelector(".fecha-registro");
+
+  if (!contenedor) return;
+
+  var boton = contenedor.querySelector(".calendario");
+  var campo = contenedor.querySelector('input[type="date"]');
+
+  if (!boton || !campo || typeof campo.showPicker !== "function") return;
+
+  contenedor.classList.add("con-js");
+  boton.hidden = false;
+
+  function mostrar() {
+    if (campo.value) {
+      var partes = campo.value.split("-");  // AAAA-MM-DD
+      boton.textContent = "📅 " + Number(partes[2]) + "/" + Number(partes[1]);
+      boton.classList.add("elegida");
+      boton.title = "Se va a cargar con esta fecha (tocá para cambiarla)";
+    } else {
+      boton.textContent = "📅";
+      boton.classList.remove("elegida");
+      boton.title = "Cargar con otra fecha";
+    }
+  }
+
+  boton.addEventListener("click", function () {
+    try {
+      campo.showPicker();
+    } catch (error) {
+      // Algunos navegadores no dejan abrirlo así: mostrar el campo común.
+      contenedor.classList.remove("con-js");
+      boton.hidden = true;
+      campo.focus();
+    }
+  });
+  campo.addEventListener("change", mostrar);
+  mostrar();
+})();

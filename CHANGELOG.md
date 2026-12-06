@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.1
+
+- Web: "Otra fecha" pasa a ser un ícono 📅 discreto dentro del cuadro para escribir. Al tocarlo se abre el calendario del navegador (`showPicker`); la fecha elegida se ve en el ícono ("📅 3/12"). Sin JavaScript, aparece el campo de fecha común en el mismo lugar.
+
 ## 0.28.0
 
 - Web: "📅 Otra fecha" debajo del cuadro para escribir, para cargar algo de otro día (ej. un gasto de hace unos días). Así cuenta en el balance del día, semana y mes correctos y en la torta del mes que corresponde. Vacío = hoy; no acepta fechas futuras; vuelve a "hoy" después de guardar. El mensaje de guardado lo aclara ("con fecha 03/12/2026").
