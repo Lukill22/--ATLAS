@@ -1,0 +1,118 @@
+{# Bloque "Pagos del mes" dentro de Finanzas (antes era la página /pagos).
+   Arriba lo que falta pagar; lo ya pagado este mes, lo terminado y el
+   alta quedan plegados para que la página no se haga larga. #}
+{% macro pago_tarjeta(c) %}
+{% set e = c.estado %}
+{% if c.tipo_compromiso == "deuda" %}
+  {% set clase = "pendiente" %}
+{% elif e.pagado_este_mes %}
+  {% set clase = "pagado" %}
+{% elif e.vencido %}
+  {% set clase = "vencido" %}
+{% else %}
+  {% set clase = "pendiente" %}
+{% endif %}
+<div class="pago-tarjeta {{ clase }}">
+  <div class="pago-fila">
+    <span class="pago-nombre">{{ c.description }}</span>
+    <span class="pago-monto">{{ format_money(e.saldo if c.tipo_compromiso == "deuda" else c.amount) }}</span>
+  </div>
+
+  {% if c.tipo_compromiso == "deuda" %}
+  <div class="pago-meta">
+    Deuda · debías {{ format_money(c.amount) }} · ya pagaste {{ format_money(e.pagado) }}
+  </div>
+  <div class="pago-barra"><span style="width: {{ (e.pagado / c.amount * 100) | round | int }}%;"></span></div>
+  {% else %}
+  <div class="pago-meta">
+    {% if e.terminado %}<span class="pago-estado pagado">Terminado ✓</span>
+    {% elif e.pagado_este_mes %}<span class="pago-estado pagado">Pagado este mes ✓</span>
+    {% elif e.vencido %}<span class="pago-estado vencido">Vencido (el {{ e.vencimiento.day }})</span>
+    {% elif e.vencimiento %}<span class="pago-estado pendiente">Vence el {{ e.vencimiento.day }}</span>
+    {% else %}<span class="pago-estado pendiente">Pendiente este mes</span>{% endif %}
+    {% if c.cuotas_total %} · cuota {{ e.cuotas_pagadas if (e.pagado_este_mes or e.terminado) else e.cuota_actual }} de {{ c.cuotas_total }}{% if not e.terminado %} · faltan {{ format_money(e.restante) }}{% endif %}{% endif %}
+  </div>
+  {% if c.cuotas_total %}
+  <div class="pago-barra"><span style="width: {{ (e.cuotas_pagadas / c.cuotas_total * 100) | round | int }}%;"></span></div>
+  {% endif %}
+  {% endif %}
+
+  <div class="pago-acciones">
+    {% if not e.terminado and (c.tipo_compromiso == "deuda" or not e.pagado_este_mes) %}
+    <form class="pago-pagar" method="post" action="{{ url_for('pagar_compromiso', entry_id=c.id) }}">
+      <input type="text" name="monto" inputmode="numeric" value="{{ e.saldo if c.tipo_compromiso == 'deuda' else c.amount }}" aria-label="Monto a pagar">
+      <button class="pago-boton" type="submit">Pagar</button>
+    </form>
+    {% endif %}
+    <a class="pago-quitar" href="{{ url_for('confirmar_borrado', entry_id=c.id) }}">Quitar</a>
+  </div>
+</div>
+{% endmacro %}
+
+<section class="pagos" id="pagos">
+  <div class="pagos-encabezado">
+    <h3>Pagos del mes</h3>
+    <span class="pagos-totales">
+      Falta pagar <strong class="{{ 'cero' if pagos.falta_este_mes == 0 else '' }}">{{ format_money(pagos.falta_este_mes) }}</strong>
+      · Deudas <strong class="{{ 'cero' if pagos.total_deudas == 0 else '' }}">{{ format_money(pagos.total_deudas) }}</strong>
+    </span>
+  </div>
+
+  {% if pagos.pendientes %}
+  <div class="pagos-lista">{% for c in pagos.pendientes %}{{ pago_tarjeta(c) }}{% endfor %}</div>
+  {% elif pagos.pagados or pagos.terminados %}
+  <p class="pagos-vacio">Todo pagado este mes ✓</p>
+  {% else %}
+  <p class="pagos-vacio">Cargá tus gastos fijos (alquiler, cuotas, tarjeta) y deudas para ver acá qué falta pagar.</p>
+  {% endif %}
+
+  {% if pagos.pagados %}
+  <details class="pagos-plegable">
+    <summary>Ya pagados este mes ({{ pagos.pagados | length }})</summary>
+    <div class="pagos-lista">{% for c in pagos.pagados %}{{ pago_tarjeta(c) }}{% endfor %}</div>
+  </details>
+  {% endif %}
+
+  {% if pagos.terminados %}
+  <details class="pagos-plegable">
+    <summary>Terminados ({{ pagos.terminados | length }})</summary>
+    <div class="pagos-lista">{% for c in pagos.terminados %}{{ pago_tarjeta(c) }}{% endfor %}</div>
+  </details>
+  {% endif %}
+
+  <details class="pagos-plegable">
+    <summary>+ Agregar gasto fijo o deuda</summary>
+    <form class="pagos-alta" method="post" action="{{ url_for('nuevo_compromiso') }}">
+      <label>Tipo
+        <select name="tipo">
+          <option value="fijo">Gasto fijo (todos los meses)</option>
+          <option value="deuda">Deuda a saldar</option>
+        </select>
+      </label>
+      <label>Nombre
+        <input type="text" name="descripcion" placeholder="alquiler, auto, tarjeta…" required>
+      </label>
+      <label>Monto
+        <input type="text" name="monto" inputmode="numeric" placeholder="250000" required>
+      </label>
+      <label>Categoría (opcional)
+        <input type="text" name="categoria" placeholder="si no, usa el nombre">
+      </label>
+      <p class="pagos-nota ancho">Solo para gastos fijos (en una deuda se ignoran):</p>
+      <label>Día de vencimiento
+        <input type="text" name="dia" inputmode="numeric" placeholder="10">
+      </label>
+      <label>Cantidad de cuotas
+        <input type="text" name="cuotas_total" inputmode="numeric" placeholder="36 (vacío: sin fin)">
+      </label>
+      <label>Cuotas ya pagadas
+        <input type="text" name="cuotas_pagadas" inputmode="numeric" placeholder="0">
+      </label>
+      <label class="check">
+        <input type="checkbox" name="ya_pagado_este_mes" value="si">
+        Este mes ya está pagado
+      </label>
+      <div class="ancho"><button class="pago-boton" type="submit">Agregar</button></div>
+    </form>
+  </details>
+</section>

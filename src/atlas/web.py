@@ -206,12 +206,12 @@ app = Flask(__name__)
 app.secret_key = "atlas-local-dev"
 
 
-# Orden y etiqueta de cada sección, repartidas en dos páginas: la plata
-# en la principal y lo demás en /notas (pedido de uso real: las notas e
+# Orden y etiqueta de cada sección, repartidas en dos páginas: las
+# finanzas en la principal y lo demás en /notas (pedido de uso real: las notas e
 # ideas mezcladas con los ingresos no se distinguían). Mismo orden que
 # HELP_TEXT.
 _SECCIONES_POR_PAGINA = {
-    "plata": [
+    "finanzas": [
         ("gasto", "Gastos"),
         ("ingreso", "Ingresos"),
     ],
@@ -227,19 +227,19 @@ _SECCIONES_POR_PAGINA = {
 # En Notas se muestran más: es lo único que hay en esa página, no un
 # detalle debajo de los balances. (Igual arrancan colapsadas detrás de
 # "Ver registros", como en la principal: pedido explícito del usuario.)
-_MAX_POR_SECCION = {"plata": 10, "notas": 30}
+_MAX_POR_SECCION = {"finanzas": 10, "notas": 30}
 
 _TIPOS_DE_NOTAS = {tipo for tipo, _ in _SECCIONES_POR_PAGINA["notas"]}
 
 
 def _pagina_actual() -> str:
-    """Desde qué página se mandó un formulario ("plata" o "notas"), para
+    """Desde qué página se mandó un formulario ("finanzas" o "notas"), para
     volver a la misma después de guardar en vez de saltar siempre a la
     principal.
     """
 
     pagina = request.values.get("pagina", "")
-    return pagina if pagina in _SECCIONES_POR_PAGINA else "plata"
+    return pagina if pagina in _SECCIONES_POR_PAGINA else "finanzas"
 
 
 def _volver_a(pagina: str):
@@ -247,11 +247,11 @@ def _volver_a(pagina: str):
 
 
 def _render_index(
-    pendiente=None, respuesta=None, respuesta_es_ayuda=False, pagina="plata"
+    pendiente=None, respuesta=None, respuesta_es_ayuda=False, pagina="finanzas"
 ):
-    """Arma la página principal (pagina="plata") o la de notas
+    """Arma la página principal (pagina="finanzas") o la de notas
     (pagina="notas"): la misma plantilla, con una sección por tipo. Los
-    balances y las tortas solo se muestran en la de plata.
+    balances, los pagos y las tortas solo se muestran en Finanzas.
 
     pendiente: dict {"original": ..., "corregido": ...} que hace aparecer
     la burbuja de confirmación de typo en vez de guardar directo.
@@ -329,6 +329,7 @@ def _render_index(
     return render_template(
         "index.html",
         pagina=pagina,
+        pagos=_datos_pagos(load_entries()) if pagina == "finanzas" else None,
         secciones=secciones,
         tab_activa=tab_activa,
         lista_abierta=tab_pedida in tipos_de_la_pagina,
@@ -360,7 +361,7 @@ def index():
 
 @app.route("/notas")
 def notas():
-    """Tareas, ideas, notas y recordatorios, separados de la plata."""
+    """Tareas, ideas, notas y recordatorios, separados de las finanzas."""
 
     return _render_index(pagina="notas")
 
@@ -466,7 +467,7 @@ def _url_volver(datos, entry: dict | None = None) -> str:
 
     datos son los campos del formulario (o de la dirección). Si no dicen
     nada (por ejemplo "borrar 5" escrito en el cuadro), se deduce del
-    registro: una nota vuelve a Notas, un gasto a Plata. La dirección se
+    registro: una nota vuelve a Notas, un gasto a Finanzas. La dirección se
     arma siempre con url_for a partir de esos datos: nunca se redirige a
     una URL que venga escrita en el formulario.
     """
@@ -491,10 +492,10 @@ def _url_volver(datos, entry: dict | None = None) -> str:
             tab = tab or entry.get("type", "")
 
     if pagina == "pagos":
-        return url_for("pagos")
+        return url_for("index", _anchor="pagos")
 
     if pagina not in _SECCIONES_POR_PAGINA:
-        pagina = "notas" if tab in _TIPOS_DE_NOTAS else "plata"
+        pagina = "notas" if tab in _TIPOS_DE_NOTAS else "finanzas"
 
     tipos_de_la_pagina = {tipo for tipo, _ in _SECCIONES_POR_PAGINA[pagina]}
 
@@ -692,50 +693,66 @@ def ver_categoria():
     )
 
 
-@app.route("/pagos")
-def pagos():
-    """Gastos fijos (alquiler, cuotas, tarjeta) y deudas a saldar, con
-    lo que falta pagar este mes. El estado de cada uno se calcula a partir
+def _datos_pagos(entries: list[dict]) -> dict:
+    """Gastos fijos (alquiler, cuotas, tarjeta) y deudas para el bloque
+    "Pagos del mes" de Finanzas. El estado de cada uno se calcula a partir
     de sus pagos (commitment_status), no se guarda.
+
+    pendientes: lo que falta pagar (fijos de este mes y deudas), primero
+    lo vencido y por día de vencimiento; pagados: fijos ya pagados este
+    mes; terminados: cuotas completas o deudas saldadas.
     """
 
-    entries = load_entries()
     hoy = date.today()
-    fijos, deudas, terminados = [], [], []
+    pendientes, pagados, terminados = [], [], []
 
     for entry in entries:
         if entry.get("type") != "compromiso":
             continue
 
         compromiso = dict(entry, estado=commitment_status(entry, entries, hoy))
+        estado = compromiso["estado"]
 
-        if compromiso["estado"]["terminado"]:
+        if estado["terminado"]:
             terminados.append(compromiso)
-        elif compromiso.get("tipo_compromiso") == "deuda":
-            deudas.append(compromiso)
+        elif compromiso.get("tipo_compromiso") == "fijo" and estado["pagado_este_mes"]:
+            pagados.append(compromiso)
         else:
-            fijos.append(compromiso)
+            pendientes.append(compromiso)
 
-    # Primero lo que falta pagar, ordenado por día de vencimiento (los
-    # que no tienen día, al final); lo ya pagado este mes, abajo.
-    fijos.sort(
+    # Fijos antes que deudas (vencen este mes); entre los fijos, por día
+    # de vencimiento (sin día, al final).
+    pendientes.sort(
         key=lambda c: (
-            c["estado"]["pagado_este_mes"],
+            c.get("tipo_compromiso") == "deuda",
             c.get("dia_vencimiento") or 32,
         )
     )
 
-    return render_template(
-        "pagos.html",
-        fijos=fijos,
-        deudas=deudas,
-        terminados=terminados,
-        falta_este_mes=sum(
-            c["amount"] for c in fijos if not c["estado"]["pagado_este_mes"]
+    return {
+        "pendientes": pendientes,
+        "pagados": pagados,
+        "terminados": terminados,
+        "falta_este_mes": sum(
+            c["amount"] for c in pendientes if c.get("tipo_compromiso") == "fijo"
         ),
-        total_deudas=sum(c["estado"]["saldo"] for c in deudas),
-        format_money=format_money,
-    )
+        "total_deudas": sum(
+            c["estado"]["saldo"] for c in pendientes if c.get("tipo_compromiso") == "deuda"
+        ),
+    }
+
+
+def _a_pagos():
+    return redirect(url_for("index", _anchor="pagos"))
+
+
+@app.route("/pagos")
+def pagos():
+    """Pagos era una página aparte; ahora es un bloque de Finanzas. La
+    dirección vieja sigue andando (por si quedó guardada en el celular).
+    """
+
+    return _a_pagos()
 
 
 @app.route("/pagos/nuevo", methods=["POST"])
@@ -758,7 +775,7 @@ def nuevo_compromiso():
     except ValueError as error:
         flash(str(error), "error")
 
-    return redirect(url_for("pagos"))
+    return _a_pagos()
 
 
 @app.route("/pagos/<int:entry_id>/pagar", methods=["POST"])
@@ -776,7 +793,7 @@ def pagar_compromiso(entry_id):
     except ValueError as error:
         flash(str(error), "error")
 
-    return redirect(url_for("pagos"))
+    return _a_pagos()
 
 
 @app.route("/categorias/unir", methods=["POST"])

@@ -886,18 +886,27 @@ class TestMontoSinPrefijo:
 
 
 class TestPagos:
-    def test_pagina_vacia_carga_con_el_formulario_abierto(self):
-        with archivo_temporal():
-            html = cliente().get("/pagos").data.decode("utf-8")
+    """Pagos del mes: bloque dentro de Finanzas (antes, página /pagos)."""
 
-            assert "Todavía no cargaste ningún gasto fijo." in html
-            assert '<details class="nuevo" open>' in html
-
-    def test_la_principal_tiene_link_a_pagos(self):
+    def test_sin_compromisos_invita_a_cargarlos(self):
         with archivo_temporal():
             html = cliente().get("/").data.decode("utf-8")
 
-            assert 'href="/pagos"' in html
+            assert 'id="pagos"' in html
+            assert "Cargá tus gastos fijos" in html
+
+    def test_la_direccion_vieja_lleva_al_bloque(self):
+        with archivo_temporal():
+            respuesta = cliente().get("/pagos")
+
+            assert respuesta.status_code == 302
+            assert respuesta.headers["Location"].endswith("/#pagos")
+
+    def test_notas_no_muestra_los_pagos(self):
+        with archivo_temporal():
+            html = cliente().get("/notas").data.decode("utf-8")
+
+            assert 'id="pagos"' not in html
 
     def test_agregar_fijo_y_ver_lo_que_falta_pagar(self):
         with archivo_temporal():
@@ -906,12 +915,12 @@ class TestPagos:
                 "/pagos/nuevo",
                 data={"tipo": "fijo", "descripcion": "alquiler", "monto": "250000", "dia": "10"},
             )
-            assert respuesta.status_code == 302
+            assert respuesta.headers["Location"].endswith("/#pagos")
 
-            html = c.get("/pagos").data.decode("utf-8")
+            html = c.get("/").data.decode("utf-8")
 
             assert "alquiler" in html
-            assert "$250.000" in html
+            assert "Falta pagar <strong" in html and "$250.000" in html
             assert "Agregado: alquiler." in html
 
     def test_datos_invalidos_muestran_el_error(self):
@@ -919,12 +928,12 @@ class TestPagos:
             c = cliente()
             c.post("/pagos/nuevo", data={"tipo": "fijo", "descripcion": "x", "monto": "nada"})
 
-            html = c.get("/pagos").data.decode("utf-8")
+            html = c.get("/").data.decode("utf-8")
 
             assert "El monto tiene que ser un número" in html
             assert load_entries() == []
 
-    def test_pagar_registra_un_gasto_y_lo_marca_pagado(self):
+    def test_pagar_registra_un_gasto_y_lo_pasa_a_ya_pagados(self):
         with archivo_temporal():
             c = cliente()
             c.post("/pagos/nuevo", data={"tipo": "fijo", "descripcion": "alquiler", "monto": "250000"})
@@ -935,8 +944,9 @@ class TestPagos:
             gastos = [e for e in load_entries() if e["type"] == "gasto"]
             assert len(gastos) == 1 and gastos[0]["pago_de"] == fijo_id
 
-            html = c.get("/pagos").data.decode("utf-8")
-            assert "Pagado este mes ✓" in html
+            html = c.get("/").data.decode("utf-8")
+            assert "Todo pagado este mes ✓" in html
+            assert "Ya pagados este mes (1)" in html
             assert f'action="/pagos/{fijo_id}/pagar"' not in html
 
     def test_deuda_muestra_el_saldo_despues_de_un_pago_parcial(self):
@@ -947,11 +957,12 @@ class TestPagos:
 
             c.post(f"/pagos/{deuda_id}/pagar", data={"monto": "20000"})
 
-            html = c.get("/pagos").data.decode("utf-8")
+            html = c.get("/").data.decode("utf-8")
             assert "ya pagaste $20.000" in html
             assert 'value="30000"' in html
+            assert "Deudas <strong" in html and "$30.000" in html
 
-    def test_borrar_un_compromiso_vuelve_a_pagos(self):
+    def test_borrar_un_compromiso_vuelve_al_bloque_de_pagos(self):
         with archivo_temporal():
             c = cliente()
             c.post("/pagos/nuevo", data={"tipo": "fijo", "descripcion": "gimnasio", "monto": "20000"})
@@ -959,7 +970,7 @@ class TestPagos:
 
             respuesta = c.post(f"/borrar/{fijo_id}")
 
-            assert respuesta.headers["Location"].endswith("/pagos")
+            assert respuesta.headers["Location"].endswith("/#pagos")
             assert load_entries() == []
 
 
@@ -990,13 +1001,14 @@ class TestPaginaNotas:
             assert 'class="tab-panel panel-gasto"' not in html
             assert '<div class="resumen">' not in html
 
-    def test_menu_en_las_tres_paginas(self):
+    def test_menu_finanzas_y_notas_en_las_dos_paginas(self):
         with archivo_temporal():
-            for ruta in ("/", "/notas", "/pagos"):
+            for ruta in ("/", "/notas"):
                 html = cliente().get(ruta).data.decode("utf-8")
 
                 assert '<nav class="menu">' in html
-                assert 'href="/notas"' in html and 'href="/pagos"' in html
+                assert ">Finanzas</a>" in html and ">Notas</a>" in html
+                assert "Plata" not in html
 
     def test_guardar_desde_notas_vuelve_a_notas(self):
         with archivo_temporal():
@@ -1059,7 +1071,7 @@ class TestVariosALaVez:
             b = save_entry("gasto", "gasto: 200 leche")
 
             respuesta = cliente().post(
-                "/lote", data={"accion": "borrar", "ids": [a["id"], b["id"]], "pagina": "plata", "tab": "gasto"}
+                "/lote", data={"accion": "borrar", "ids": [a["id"], b["id"]], "pagina": "finanzas", "tab": "gasto"}
             )
             html = respuesta.data.decode("utf-8")
 
@@ -1090,7 +1102,7 @@ class TestVariosALaVez:
             respuesta = cliente().post(
                 "/lote",
                 data={"accion": "categoria", "ids": [a["id"], b["id"]], "categoria_nueva": "Comida",
-                      "pagina": "plata", "tab": "gasto"},
+                      "pagina": "finanzas", "tab": "gasto"},
             )
 
             categorias = {e["id"]: e.get("categoria") for e in load_entries()}
@@ -1112,7 +1124,7 @@ class TestVariosALaVez:
             save_entry("gasto", "gasto: 100 pan")
             c = cliente()
 
-            respuesta = c.post("/lote", data={"accion": "borrar", "pagina": "plata", "tab": "gasto"})
+            respuesta = c.post("/lote", data={"accion": "borrar", "pagina": "finanzas", "tab": "gasto"})
             html = c.get(respuesta.headers["Location"]).data.decode("utf-8")
 
             assert "No marcaste ningún registro." in html

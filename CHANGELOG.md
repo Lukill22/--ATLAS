@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+
+- Web: la sección "Plata" pasa a llamarse **Finanzas**, y los pagos dejan de ser una página aparte: ahora son el bloque **"Pagos del mes"**, debajo de los balances. Arriba, lo que falta pagar (primero los fijos por día de vencimiento, después las deudas) con su botón "Pagar"; plegados: "Ya pagados este mes", "Terminados" y "+ Agregar gasto fijo o deuda".
+- El menú queda en dos: Finanzas · Notas. `/pagos` redirige al bloque (`/#pagos`), por si quedó guardada.
+- 1 prueba nueva neta (436 en total).
+
 ## 0.24.1
 
 - Web: casilla "Todos" y contador ("3 marcados") en la barra de marcados. Es el primer JavaScript de la web, a propósito chico y opcional: sin él la página funciona igual (la casilla queda escondida). Verificado en Edge.

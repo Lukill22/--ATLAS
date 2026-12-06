@@ -374,6 +374,15 @@ marcar varios para cambiarles la categoría, marcarlos hechos o borrarlos
 desde campos conocidos, nunca desde una URL del formulario. 434 pruebas
 automatizadas en total.
 
+### Sprint 24: Finanzas con los pagos adentro — terminado
+
+El usuario quiso los pagos dentro de la sección de plata y otro nombre
+para ella: eligió "Finanzas" y el bloque "Pagos del mes" debajo de los
+balances (lo urgente primero). El bloque vive en `_pagos.html`, incluido
+desde `index.html`; el identificador interno de la página pasó de
+"plata" a "finanzas" para que coincida con lo que se ve. 436 pruebas
+automatizadas en total.
+
 ## Funciones actuales
 
 ```text

@@ -57,7 +57,7 @@
       box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
     }
     h1 { margin: 0; font-size: 1.4rem; }
-    /* Menú de páginas: Plata · Pagos · Notas. */
+    /* Menú de páginas: Finanzas · Notas. */
     nav.menu {
       display: flex;
       gap: 0.3rem;
@@ -160,6 +160,79 @@
     .resumen .chip .etiqueta { font-size: 0.75rem; color: var(--texto-3); }
     .resumen .chip .valor { font-size: 1.1rem; font-weight: 600; color: var(--accent-ingreso); }
     .resumen .chip .valor.negativo { color: var(--accent-gasto); }
+
+    /* Bloque "Pagos del mes" (_pagos.html). Clases con prefijo pago-/pagos-
+       para no chocar con las tarjetas de la lista de registros. */
+    .pagos {
+      background: var(--superficie);
+      border-radius: 14px;
+      padding: 0.8rem;
+      margin-bottom: 1rem;
+      box-shadow: var(--sombra);
+    }
+    .pagos-encabezado { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 0.8rem; margin-bottom: 0.6rem; }
+    .pagos-encabezado h3 { margin: 0; font-size: 0.95rem; }
+    .pagos-totales { font-size: 0.85rem; color: var(--texto-3); }
+    .pagos-totales strong { color: var(--accent-gasto); }
+    .pagos-totales strong.cero { color: var(--accent-ingreso); }
+    .pagos-lista { display: flex; flex-direction: column; gap: 0.45rem; }
+    .pagos-vacio { color: var(--texto-3); font-size: 0.85rem; margin: 0.2rem 0 0.4rem; }
+    .pago-tarjeta {
+      background: var(--superficie-2);
+      border-radius: 12px;
+      border-left: 4px solid #fbbf24;
+      padding: 0.55rem 0.8rem;
+    }
+    .pago-tarjeta.pagado { border-left-color: var(--accent-ingreso); }
+    .pago-tarjeta.vencido { border-left-color: var(--accent-gasto); }
+    .pago-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; }
+    .pago-nombre { font-weight: 600; overflow-wrap: anywhere; }
+    .pago-monto { font-weight: 700; white-space: nowrap; }
+    .pago-meta { color: var(--texto-3); font-size: 0.8rem; margin-top: 0.1rem; }
+    .pago-estado { font-weight: 600; }
+    .pago-estado.pagado { color: var(--accent-ingreso); }
+    .pago-estado.pendiente { color: #fbbf24; }
+    .pago-estado.vencido { color: var(--accent-gasto); }
+    .pago-barra { height: 5px; background: var(--fondo); border-radius: 999px; margin-top: 0.35rem; overflow: hidden; }
+    .pago-barra span { display: block; height: 100%; background: var(--accent-ingreso); }
+    .pago-acciones { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
+    .pago-pagar { display: flex; gap: 0.4rem; align-items: center; }
+    .pago-pagar input {
+      width: 7.5rem;
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 0.3rem 0.5rem;
+      font-size: 0.85rem;
+    }
+    .pago-boton {
+      border: none;
+      background: var(--marca);
+      color: white;
+      border-radius: 999px;
+      padding: 0.3rem 0.85rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .pago-quitar { color: var(--texto-3); font-size: 0.8rem; text-decoration: none; margin-left: auto; }
+    .pagos-plegable { margin-top: 0.6rem; }
+    .pagos-plegable summary { cursor: pointer; color: var(--enlace); font-weight: 500; font-size: 0.85rem; }
+    .pagos-plegable .pagos-lista { margin-top: 0.45rem; }
+    .pagos-alta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .pagos-alta label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: var(--texto-2); }
+    .pagos-alta .ancho { grid-column: 1 / -1; }
+    .pagos-alta label.check { flex-direction: row; align-items: center; gap: 0.4rem; }
+    .pagos-alta input[type=text], .pagos-alta select {
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 0.4rem 0.5rem;
+      font-size: 0.9rem;
+    }
+    .pagos-nota { font-size: 0.75rem; color: var(--texto-3); margin: 0; }
 
     .periodo { margin-bottom: 1.2rem; display: flex; gap: 0.4rem; }
     .periodo a {
@@ -459,8 +532,7 @@
   </div>
 
   <nav class="menu">
-    <a href="{{ url_for('index') }}" class="{{ 'activo' if pagina == 'plata' else '' }}">Plata</a>
-    <a href="{{ url_for('pagos') }}">Pagos</a>
+    <a href="{{ url_for('index') }}" class="{{ 'activo' if pagina == 'finanzas' else '' }}">Finanzas</a>
     <a href="{{ url_for('notas') }}" class="{{ 'activo' if pagina == 'notas' else '' }}">Notas</a>
   </nav>
 
@@ -498,7 +570,7 @@
   </details>
   {% endif %}
 
-  {% if pagina == "plata" %}
+  {% if pagina == "finanzas" %}
   <div class="resumen">
     <div class="chip">
       <div class="etiqueta">Hoy</div>
@@ -517,6 +589,8 @@
       <div class="valor {{ 'negativo' if balance_total.balance < 0 else '' }}">{{ format_money(balance_total.balance) }}</div>
     </div>
   </div>
+
+  {% include "_pagos.html" %}
   {% endif %}
 
   {% set esta_pagina = "notas" if pagina == "notas" else "index" %}
@@ -577,7 +651,7 @@
   </div>
   {% endmacro %}
 
-  {% if pagina == "plata" %}
+  {% if pagina == "finanzas" %}
   {{ barra_categorias(categorias_gasto, "Gastos por categoría", "Todavía no hay gastos.", "gasto", categorias_existentes_gasto, torta_gasto) }}
   {{ barra_categorias(categorias_ingreso, "Ingresos por categoría", "Todavía no hay ingresos.", "ingreso", categorias_existentes_ingreso, torta_ingreso) }}
   {% endif %}
