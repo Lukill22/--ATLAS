@@ -881,3 +881,81 @@ class TestMontoSinPrefijo:
             ultimo = load_entries()[-1]
             assert ultimo["type"] == "gasto"
             assert ultimo["amount"] == 5000
+
+
+class TestPagos:
+    def test_pagina_vacia_carga_con_el_formulario_abierto(self):
+        with archivo_temporal():
+            html = cliente().get("/pagos").data.decode("utf-8")
+
+            assert "Todavía no cargaste ningún gasto fijo." in html
+            assert '<details class="nuevo" open>' in html
+
+    def test_la_principal_tiene_link_a_pagos(self):
+        with archivo_temporal():
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert 'href="/pagos"' in html
+
+    def test_agregar_fijo_y_ver_lo_que_falta_pagar(self):
+        with archivo_temporal():
+            c = cliente()
+            respuesta = c.post(
+                "/pagos/nuevo",
+                data={"tipo": "fijo", "descripcion": "alquiler", "monto": "250000", "dia": "10"},
+            )
+            assert respuesta.status_code == 302
+
+            html = c.get("/pagos").data.decode("utf-8")
+
+            assert "alquiler" in html
+            assert "$250.000" in html
+            assert "Agregado: alquiler." in html
+
+    def test_datos_invalidos_muestran_el_error(self):
+        with archivo_temporal():
+            c = cliente()
+            c.post("/pagos/nuevo", data={"tipo": "fijo", "descripcion": "x", "monto": "nada"})
+
+            html = c.get("/pagos").data.decode("utf-8")
+
+            assert "El monto tiene que ser un número" in html
+            assert load_entries() == []
+
+    def test_pagar_registra_un_gasto_y_lo_marca_pagado(self):
+        with archivo_temporal():
+            c = cliente()
+            c.post("/pagos/nuevo", data={"tipo": "fijo", "descripcion": "alquiler", "monto": "250000"})
+            fijo_id = load_entries()[0]["id"]
+
+            c.post(f"/pagos/{fijo_id}/pagar", data={"monto": "250000"})
+
+            gastos = [e for e in load_entries() if e["type"] == "gasto"]
+            assert len(gastos) == 1 and gastos[0]["pago_de"] == fijo_id
+
+            html = c.get("/pagos").data.decode("utf-8")
+            assert "Pagado este mes ✓" in html
+            assert f'action="/pagos/{fijo_id}/pagar"' not in html
+
+    def test_deuda_muestra_el_saldo_despues_de_un_pago_parcial(self):
+        with archivo_temporal():
+            c = cliente()
+            c.post("/pagos/nuevo", data={"tipo": "deuda", "descripcion": "devolver a ana", "monto": "50000"})
+            deuda_id = load_entries()[0]["id"]
+
+            c.post(f"/pagos/{deuda_id}/pagar", data={"monto": "20000"})
+
+            html = c.get("/pagos").data.decode("utf-8")
+            assert "ya pagaste $20.000" in html
+            assert 'value="30000"' in html
+
+    def test_borrar_un_compromiso_vuelve_a_pagos(self):
+        with archivo_temporal():
+            c = cliente()
+            c.post("/pagos/nuevo", data={"tipo": "fijo", "descripcion": "gimnasio", "monto": "20000"})
+            fijo_id = load_entries()[0]["id"]
+
+            respuesta = c.post(f"/borrar/{fijo_id}")
+
+            assert respuesta.headers["Location"].endswith("/pagos")
+            assert load_entries() == []

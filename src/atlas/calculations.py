@@ -280,3 +280,88 @@ def calculate_total_balance(entries: list[dict]) -> dict:
     """
 
     return _sum_income_and_expenses(entries, "")
+
+
+def _clamp_day(year: int, month: int, day: int) -> date:
+    """El día `day` de ese mes, o el último si el mes es más corto (un
+    fijo que vence el 31 vence el 30 en noviembre, no "nunca").
+    """
+
+    for candidate in range(day, 0, -1):
+        try:
+            return date(year, month, candidate)
+        except ValueError:
+            continue
+
+    return date(year, month, 1)
+
+
+def commitment_status(commitment: dict, entries: list[dict], today: date) -> dict:
+    """Calcula en qué está un compromiso de pago (fijo o deuda).
+
+    No se guarda ningún estado: todo sale de los pagos, que son gastos
+    normales con "pago_de" apuntando al id del compromiso. Así nunca hay
+    que reescribir el compromiso al pagar, ni correr nada al cambiar de
+    mes: el mes nuevo empieza "pendiente" solo porque todavía no tiene
+    pagos.
+
+    Fijo: "pagado_este_mes", "vencimiento" (fecha de este mes, si tiene
+    día), "vencido"; con cuotas, además "cuotas_pagadas", "cuota_actual"
+    y "restante" (lo que falta pagar en total). Deuda: "pagado", "saldo".
+    En los dos: "terminado" (cuotas completas o deuda saldada).
+    """
+
+    pagos = [
+        entry
+        for entry in entries
+        if entry.get("type") == "gasto"
+        and entry.get("pago_de") == commitment.get("id")
+        and isinstance(entry.get("amount"), int | float)
+    ]
+    monto = commitment.get("amount", 0)
+
+    if commitment.get("tipo_compromiso") == "deuda":
+        pagado = sum(pago["amount"] for pago in pagos)
+        saldo = max(monto - pagado, 0)
+
+        return {
+            "pagos": len(pagos),
+            "pagado": pagado,
+            "saldo": saldo,
+            "terminado": saldo == 0,
+        }
+
+    mes = today.strftime("%Y-%m")
+    pagado_este_mes = mes in commitment.get("meses_pagados_aparte", []) or any(
+        str(pago.get("created_at", "")).startswith(mes) for pago in pagos
+    )
+
+    estado = {"pagos": len(pagos), "pagado_este_mes": pagado_este_mes}
+
+    dia = commitment.get("dia_vencimiento")
+    vencimiento = _clamp_day(today.year, today.month, dia) if dia else None
+    estado["vencimiento"] = vencimiento
+    estado["vencido"] = bool(vencimiento and not pagado_este_mes and today > vencimiento)
+
+    cuotas_total = commitment.get("cuotas_total")
+
+    if cuotas_total:
+        cuotas_pagadas = commitment.get("cuotas_pagadas_antes", 0) + len(pagos)
+        terminado = cuotas_pagadas >= cuotas_total
+        estado.update(
+            {
+                "cuotas_pagadas": min(cuotas_pagadas, cuotas_total),
+                "cuota_actual": min(cuotas_pagadas + 1, cuotas_total),
+                "restante": max(cuotas_total - cuotas_pagadas, 0) * monto,
+                "terminado": terminado,
+            }
+        )
+        # La última cuota pagada cierra el compromiso: no queda nada
+        # "pendiente este mes" aunque se haya pagado en un mes anterior.
+        if terminado:
+            estado["pagado_este_mes"] = True
+            estado["vencido"] = False
+    else:
+        estado["terminado"] = False
+
+    return estado

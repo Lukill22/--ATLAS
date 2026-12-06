@@ -341,6 +341,20 @@ exactos. Cada categoría lleva a `/categorias/ver`, con botones de un toque
 para mover cada registro a otra categoría. 383 pruebas automatizadas en
 total.
 
+### Sprint 21: gastos fijos y deudas — implementado, pendiente de uso real
+
+El usuario tiene gastos fijos (alquiler, 36 cuotas de un auto, tarjeta de
+crédito) y a veces deudas a devolver. Se modelaron como un solo concepto,
+"compromiso" (tipo `compromiso`, con `tipo_compromiso` fijo o deuda), en
+una página aparte (`/pagos`) para no sobrecargar la principal. Cada pago
+es un gasto con `pago_de`; el estado se calcula de los pagos, no se
+guarda. Se cargan por formulario y no por comando de texto: tienen
+muchos campos y se cargan una sola vez. La tarjeta es un fijo de monto
+variable: el usuario anota el resumen al pagarlo, no cada compra (así no
+se cuenta dos veces). Quedan para después de usarlo: comando en el bot de
+Telegram y avisos antes del vencimiento. 415 pruebas automatizadas en
+total.
+
 ## Funciones actuales
 
 ```text

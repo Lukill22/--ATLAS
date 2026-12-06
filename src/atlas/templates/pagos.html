@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas — Pagos</title>
+  <style>
+    :root {
+      /* Tema oscuro suave: gris casi neutro, no negro ni gris muy
+         oscuro, con un degradé apenas violeta (el color de Atlas). */
+      --fondo: #3d3d41;
+      --fondo-degrade: linear-gradient(160deg, #434346 0%, #3b3b3f 55%, #3e3b43 100%);
+      --superficie: #4c4c51;
+      --superficie-2: #444448;
+      --hover: #5a5a61;
+      --borde: #616167;
+      --texto: #eeeeef;
+      --texto-2: #d4d4d7;
+      --texto-3: #aaaab0;
+      --enlace: #b4bcfd;
+      --sombra: 0 1px 3px rgba(0, 0, 0, 0.25);
+      --marca: #6366f1; --marca-oscuro: #4f46e5;
+      --accent-gasto: #fb7185; --accent-ingreso: #34d399; --aviso: #fbbf24; }
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--fondo) var(--fondo-degrade) fixed; }
+    input, select { background: var(--superficie-2); color: var(--texto); }
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 640px;
+      margin: 1.5rem auto;
+      padding: 0 1rem 2rem;
+      color: var(--texto);
+    }
+    a.volver { display: inline-block; color: var(--enlace); text-decoration: none; font-size: 0.9rem; margin-bottom: 0.8rem; }
+    h1 { font-size: 1.4rem; margin: 0 0 0.8rem; }
+    h2 { font-size: 0.9rem; font-weight: 600; color: var(--texto-2); margin: 1.2rem 0 0.5rem; }
+
+    .flash { padding: 0.6rem 0.8rem; border-radius: 10px; margin-bottom: 0.8rem; font-size: 0.9rem; }
+    .flash.ok { background: #2f5244; color: #c8f2da; }
+    .flash.error { background: #5f3341; color: #ffd6dc; }
+
+    .resumen { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .resumen .chip {
+      flex: 1;
+      min-width: 140px;
+      background: var(--superficie);
+      border-radius: 14px;
+      padding: 0.55rem 0.9rem;
+      box-shadow: var(--sombra);
+    }
+    .resumen .etiqueta { font-size: 0.75rem; color: var(--texto-3); }
+    .resumen .valor { font-size: 1.1rem; font-weight: 600; color: var(--accent-gasto); }
+    .resumen .valor.cero { color: var(--accent-ingreso); }
+
+    .feed { display: flex; flex-direction: column; gap: 0.5rem; }
+    .tarjeta {
+      background: var(--superficie);
+      border-radius: 14px;
+      border-left: 4px solid var(--aviso);
+      padding: 0.6rem 0.9rem;
+      box-shadow: var(--sombra);
+    }
+    .tarjeta.pagado { border-left-color: var(--accent-ingreso); }
+    .tarjeta.vencido { border-left-color: var(--accent-gasto); }
+    .tarjeta .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; }
+    .tarjeta .nombre { font-weight: 600; overflow-wrap: anywhere; }
+    .tarjeta .monto { font-weight: 700; white-space: nowrap; }
+    .tarjeta .meta { color: var(--texto-3); font-size: 0.8rem; margin-top: 0.15rem; }
+    .estado { font-size: 0.8rem; font-weight: 600; }
+    .estado.pagado { color: var(--accent-ingreso); }
+    .estado.pendiente { color: var(--aviso); }
+    .estado.vencido { color: var(--accent-gasto); }
+    .barra { height: 6px; background: var(--superficie-2); border-radius: 999px; margin-top: 0.4rem; overflow: hidden; }
+    .barra span { display: block; height: 100%; background: var(--accent-ingreso); }
+
+    form.pagar { display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; align-items: center; }
+    form.pagar input {
+      width: 8.5rem;
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.9rem;
+    }
+    button.principal {
+      border: none;
+      background: var(--marca);
+      color: white;
+      border-radius: 999px;
+      padding: 0.35rem 0.9rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    a.quitar { color: var(--texto-3); font-size: 0.8rem; text-decoration: none; margin-left: auto; }
+
+    details.nuevo, details.terminados { margin-top: 1.2rem; }
+    details.nuevo summary, details.terminados summary { cursor: pointer; color: var(--enlace); font-weight: 500; font-size: 0.9rem; }
+    form.alta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-top: 0.6rem;
+      background: var(--superficie);
+      border-radius: 14px;
+      padding: 0.8rem;
+      box-shadow: var(--sombra);
+    }
+    form.alta label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: var(--texto-2); }
+    form.alta label.ancho, form.alta .ancho { grid-column: 1 / -1; }
+    form.alta label.check { flex-direction: row; align-items: center; gap: 0.4rem; }
+    form.alta input[type=text], form.alta select {
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 0.4rem 0.5rem;
+      font-size: 0.9rem;
+    }
+    .nota-form { font-size: 0.75rem; color: var(--texto-3); margin: 0; }
+    .vacio { color: var(--texto-3); font-size: 0.9rem; padding: 0.4rem 0.2rem; }
+  </style>
+</head>
+<body>
+  <a class="volver" href="{{ url_for('index') }}">‹ Volver</a>
+  <h1>Pagos</h1>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for categoria, mensaje in messages %}
+      <div class="flash {{ categoria }}">{{ mensaje }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <div class="resumen">
+    <div class="chip">
+      <div class="etiqueta">Falta pagar este mes</div>
+      <div class="valor {{ 'cero' if falta_este_mes == 0 else '' }}">{{ format_money(falta_este_mes) }}</div>
+    </div>
+    <div class="chip">
+      <div class="etiqueta">Deudas por saldar</div>
+      <div class="valor {{ 'cero' if total_deudas == 0 else '' }}">{{ format_money(total_deudas) }}</div>
+    </div>
+  </div>
+
+  {% macro tarjeta(c) %}
+  {% set e = c.estado %}
+  {% if c.tipo_compromiso == "deuda" %}
+    {% set clase = "pendiente" %}
+  {% elif e.pagado_este_mes %}
+    {% set clase = "pagado" %}
+  {% elif e.vencido %}
+    {% set clase = "vencido" %}
+  {% else %}
+    {% set clase = "pendiente" %}
+  {% endif %}
+  <div class="tarjeta {{ clase }}">
+    <div class="fila">
+      <span class="nombre">{{ c.description }}</span>
+      <span class="monto">{{ format_money(e.saldo if c.tipo_compromiso == "deuda" else c.amount) }}</span>
+    </div>
+
+    {% if c.tipo_compromiso == "deuda" %}
+    <div class="meta">
+      Debías {{ format_money(c.amount) }} · ya pagaste {{ format_money(e.pagado) }}
+    </div>
+    <div class="barra"><span style="width: {{ (e.pagado / c.amount * 100) | round | int }}%;"></span></div>
+    {% else %}
+    <div class="meta">
+      {% if e.pagado_este_mes %}<span class="estado pagado">Pagado este mes ✓</span>
+      {% elif e.vencido %}<span class="estado vencido">Vencido (el {{ e.vencimiento.day }})</span>
+      {% elif e.vencimiento %}<span class="estado pendiente">Vence el {{ e.vencimiento.day }}</span>
+      {% else %}<span class="estado pendiente">Pendiente este mes</span>{% endif %}
+      {% if c.cuotas_total %} · cuota {{ e.cuota_actual if not e.pagado_este_mes else e.cuotas_pagadas }} de {{ c.cuotas_total }} · faltan {{ format_money(e.restante) }}{% endif %}
+    </div>
+    {% if c.cuotas_total %}
+    <div class="barra"><span style="width: {{ (e.cuotas_pagadas / c.cuotas_total * 100) | round | int }}%;"></span></div>
+    {% endif %}
+    {% endif %}
+
+    {% if not e.terminado and (c.tipo_compromiso == "deuda" or not e.pagado_este_mes) %}
+    <form class="pagar" method="post" action="{{ url_for('pagar_compromiso', entry_id=c.id) }}">
+      <input type="text" name="monto" inputmode="numeric" value="{{ e.saldo if c.tipo_compromiso == 'deuda' else c.amount }}" aria-label="Monto a pagar">
+      <button class="principal" type="submit">Pagar</button>
+      <a class="quitar" href="{{ url_for('confirmar_borrado', entry_id=c.id) }}">Quitar</a>
+    </form>
+    {% else %}
+    <div class="fila" style="margin-top: 0.3rem;">
+      <span></span>
+      <a class="quitar" href="{{ url_for('confirmar_borrado', entry_id=c.id) }}">Quitar</a>
+    </div>
+    {% endif %}
+  </div>
+  {% endmacro %}
+
+  <h2>Gastos fijos</h2>
+  {% if fijos %}
+  <div class="feed">{% for c in fijos %}{{ tarjeta(c) }}{% endfor %}</div>
+  {% else %}
+  <p class="vacio">Todavía no cargaste ningún gasto fijo.</p>
+  {% endif %}
+
+  <h2>Deudas</h2>
+  {% if deudas %}
+  <div class="feed">{% for c in deudas %}{{ tarjeta(c) }}{% endfor %}</div>
+  {% else %}
+  <p class="vacio">No hay deudas por saldar.</p>
+  {% endif %}
+
+  {% if terminados %}
+  <details class="terminados">
+    <summary>Terminados ({{ terminados | length }})</summary>
+    <div class="feed" style="margin-top: 0.5rem;">{% for c in terminados %}{{ tarjeta(c) }}{% endfor %}</div>
+  </details>
+  {% endif %}
+
+  <details class="nuevo" {{ "open" if not (fijos or deudas or terminados) else "" }}>
+    <summary>+ Agregar gasto fijo o deuda</summary>
+    <form class="alta" method="post" action="{{ url_for('nuevo_compromiso') }}">
+      <label>Tipo
+        <select name="tipo">
+          <option value="fijo">Gasto fijo (todos los meses)</option>
+          <option value="deuda">Deuda a saldar</option>
+        </select>
+      </label>
+      <label>Nombre
+        <input type="text" name="descripcion" placeholder="alquiler, auto, tarjeta…" required>
+      </label>
+      <label>Monto
+        <input type="text" name="monto" inputmode="numeric" placeholder="250000" required>
+      </label>
+      <label>Categoría (opcional)
+        <input type="text" name="categoria" placeholder="si no, usa el nombre">
+      </label>
+      <p class="nota-form ancho">Solo para gastos fijos (en una deuda se ignoran):</p>
+      <label>Día de vencimiento
+        <input type="text" name="dia" inputmode="numeric" placeholder="10">
+      </label>
+      <label>Cantidad de cuotas
+        <input type="text" name="cuotas_total" inputmode="numeric" placeholder="36 (vacío: sin fin)">
+      </label>
+      <label>Cuotas ya pagadas
+        <input type="text" name="cuotas_pagadas" inputmode="numeric" placeholder="0">
+      </label>
+      <label class="check">
+        <input type="checkbox" name="ya_pagado_este_mes" value="si">
+        Este mes ya está pagado
+      </label>
+      <div class="ancho"><button class="principal" type="submit">Agregar</button></div>
+    </form>
+  </details>
+</body>
+</html>

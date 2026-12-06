@@ -92,7 +92,7 @@
   </div>
   <form method="post" action="{{ url_for('borrar', entry_id=entry.id) }}" class="acciones">
     <button type="submit" class="borrar">Sí, borrar</button>
-    <a class="cancelar" href="{{ url_for('index') }}">Cancelar</a>
+    <a class="cancelar" href="{{ url_for('pagos' if entry.type == 'compromiso' else 'index') }}">Cancelar</a>
   </form>
 </body>
 </html>

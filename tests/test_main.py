@@ -1818,3 +1818,194 @@ class TestTypoNoConfundeMontos:
 
     def test_tarea_mal_escrita_sin_monto_se_sigue_detectando(self):
         assert atlas_main.detect_probable_typo("trea comprar pan") == "tarea:"
+
+
+class TestCompromisos:
+    """Gastos fijos y deudas (Sprint 21): el estado sale de los pagos."""
+
+    HOY = date(2026, 12, 15)
+
+    def _fijo(self, **extra):
+        return {"id": 1, "type": "compromiso", "tipo_compromiso": "fijo",
+                "description": "alquiler", "amount": 250000, **extra}
+
+    def _pago(self, monto, fecha, de=1):
+        return {"id": 99, "type": "gasto", "amount": monto,
+                "created_at": f"{fecha}T10:00:00", "pago_de": de}
+
+    def test_fijo_sin_pagos_esta_pendiente(self):
+        estado = atlas_main.commitment_status(self._fijo(), [], self.HOY)
+
+        assert estado["pagado_este_mes"] is False
+        assert estado["terminado"] is False
+
+    def test_fijo_pagado_este_mes(self):
+        pagos = [self._pago(250000, "2026-12-03")]
+
+        estado = atlas_main.commitment_status(self._fijo(), pagos, self.HOY)
+
+        assert estado["pagado_este_mes"] is True
+
+    def test_pago_del_mes_pasado_no_cuenta_para_este(self):
+        pagos = [self._pago(250000, "2026-11-03")]
+
+        estado = atlas_main.commitment_status(self._fijo(), pagos, self.HOY)
+
+        assert estado["pagado_este_mes"] is False
+
+    def test_pago_de_otro_compromiso_no_cuenta(self):
+        pagos = [self._pago(250000, "2026-12-03", de=2)]
+
+        estado = atlas_main.commitment_status(self._fijo(), pagos, self.HOY)
+
+        assert estado["pagado_este_mes"] is False
+
+    def test_vencido_si_paso_el_dia_y_no_se_pago(self):
+        estado = atlas_main.commitment_status(self._fijo(dia_vencimiento=10), [], self.HOY)
+
+        assert estado["vencido"] is True
+        assert estado["vencimiento"] == date(2026, 12, 10)
+
+    def test_dia_31_vence_el_ultimo_dia_de_un_mes_corto(self):
+        estado = atlas_main.commitment_status(
+            self._fijo(dia_vencimiento=31), [], date(2026, 11, 5)
+        )
+
+        assert estado["vencimiento"] == date(2026, 11, 30)
+
+    def test_marcado_como_pagado_aparte_este_mes(self):
+        fijo = self._fijo(meses_pagados_aparte=["2026-12"])
+
+        estado = atlas_main.commitment_status(fijo, [], self.HOY)
+
+        assert estado["pagado_este_mes"] is True
+
+    def test_cuotas_cuentan_las_ya_pagadas_antes_de_atlas(self):
+        fijo = self._fijo(amount=100000, cuotas_total=36, cuotas_pagadas_antes=7)
+        pagos = [self._pago(100000, "2026-12-01")]
+
+        estado = atlas_main.commitment_status(fijo, pagos, self.HOY)
+
+        assert estado["cuotas_pagadas"] == 8
+        assert estado["restante"] == 28 * 100000
+        assert estado["terminado"] is False
+
+    def test_ultima_cuota_termina_el_compromiso(self):
+        fijo = self._fijo(amount=100000, cuotas_total=36, cuotas_pagadas_antes=35)
+        pagos = [self._pago(100000, "2026-10-01")]
+
+        estado = atlas_main.commitment_status(fijo, pagos, self.HOY)
+
+        assert estado["terminado"] is True
+        assert estado["vencido"] is False
+
+    def test_deuda_con_pago_parcial(self):
+        deuda = {"id": 1, "type": "compromiso", "tipo_compromiso": "deuda",
+                 "description": "devolver a juan", "amount": 50000}
+        pagos = [self._pago(20000, "2026-12-01")]
+
+        estado = atlas_main.commitment_status(deuda, pagos, self.HOY)
+
+        assert estado["saldo"] == 30000
+        assert estado["terminado"] is False
+
+    def test_deuda_saldada_queda_terminada_aunque_se_pague_de_mas(self):
+        deuda = {"id": 1, "type": "compromiso", "tipo_compromiso": "deuda",
+                 "description": "x", "amount": 50000}
+        pagos = [self._pago(60000, "2026-12-01")]
+
+        estado = atlas_main.commitment_status(deuda, pagos, self.HOY)
+
+        assert estado["saldo"] == 0
+        assert estado["terminado"] is True
+
+    def test_guardar_fijo_con_cuotas(self):
+        with archivo_temporal():
+            entry = atlas_main.save_commitment(
+                "fijo", " auto ", "180.000", dia="15", cuotas_total="36", cuotas_pagadas="7"
+            )
+
+            assert load_entries() == [entry]
+            assert entry["type"] == "compromiso"
+            assert entry["description"] == "auto"
+            assert entry["amount"] == 180000
+            assert entry["dia_vencimiento"] == 15
+            assert entry["cuotas_total"] == 36
+            assert entry["cuotas_pagadas_antes"] == 7
+
+    def test_un_compromiso_no_suma_como_gasto(self):
+        with archivo_temporal():
+            atlas_main.save_commitment("fijo", "alquiler", "250000")
+
+            assert atlas_main.calculate_total_expenses(load_entries()) == 0
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"tipo": "otro", "descripcion": "x", "monto": "100"},
+            {"tipo": "fijo", "descripcion": "  ", "monto": "100"},
+            {"tipo": "fijo", "descripcion": "x", "monto": "abc"},
+            {"tipo": "fijo", "descripcion": "x", "monto": "0"},
+            {"tipo": "fijo", "descripcion": "x", "monto": "100", "dia": "32"},
+            {"tipo": "fijo", "descripcion": "x", "monto": "100", "cuotas_total": "12", "cuotas_pagadas": "12"},
+        ],
+    )
+    def test_datos_invalidos_no_guardan_nada(self, kwargs):
+        with archivo_temporal():
+            with pytest.raises(ValueError):
+                atlas_main.save_commitment(**kwargs)
+
+            assert load_entries() == []
+
+    def test_pagar_crea_un_gasto_con_la_categoria_del_nombre(self):
+        with archivo_temporal():
+            fijo = atlas_main.save_commitment("fijo", "Tarjeta Visa", "50000")
+
+            pago = atlas_main.save_payment(fijo["id"], "$57.300")
+
+            assert pago["type"] == "gasto"
+            assert pago["amount"] == 57300
+            assert pago["categoria"] == "tarjeta-visa"
+            assert pago["pago_de"] == fijo["id"]
+            assert atlas_main.calculate_total_expenses(load_entries()) == 57300
+
+    def test_pagar_usa_la_categoria_del_compromiso_si_tiene(self):
+        with archivo_temporal():
+            fijo = atlas_main.save_commitment("fijo", "cuota auto", "1000", categoria="#auto")
+
+            pago = atlas_main.save_payment(fijo["id"], "1000")
+
+            assert pago["categoria"] == "auto"
+
+    def test_no_se_puede_pagar_algo_que_no_es_un_compromiso(self):
+        with archivo_temporal():
+            gasto = save_entry("gasto", "gasto: 5000 pan")
+
+            with pytest.raises(ValueError):
+                atlas_main.save_payment(gasto["id"], "100")
+
+    def test_no_se_paga_dos_veces_un_fijo_en_el_mismo_mes(self):
+        with archivo_temporal():
+            fijo = atlas_main.save_commitment("fijo", "alquiler", "250000")
+            atlas_main.save_payment(fijo["id"], "250000")
+
+            with pytest.raises(ValueError, match="ya está pagado este mes"):
+                atlas_main.save_payment(fijo["id"], "250000")
+
+            assert atlas_main.calculate_total_expenses(load_entries()) == 250000
+
+    def test_una_deuda_se_puede_pagar_en_partes_el_mismo_mes(self):
+        with archivo_temporal():
+            deuda = atlas_main.save_commitment("deuda", "devolver a ana", "50000")
+            atlas_main.save_payment(deuda["id"], "20000")
+            pago = atlas_main.save_payment(deuda["id"], "10000")
+
+            assert pago["categoria"] == "deudas"
+
+    def test_no_se_paga_una_deuda_ya_saldada(self):
+        with archivo_temporal():
+            deuda = atlas_main.save_commitment("deuda", "x", "50000")
+            atlas_main.save_payment(deuda["id"], "50000")
+
+            with pytest.raises(ValueError, match="ya está terminado"):
+                atlas_main.save_payment(deuda["id"], "1000")

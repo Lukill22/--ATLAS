@@ -40,6 +40,7 @@ from atlas.main import (  # noqa: E402
     calculate_monthly_balance,
     calculate_total_balance,
     calculate_weekly_balance,
+    commitment_status,
     delete_entry,
     detect_entry_type,
     detect_probable_typo,
@@ -54,7 +55,9 @@ from atlas.main import (  # noqa: E402
     load_entries,
     mark_task_done,
     merge_categories,
+    save_commitment,
     save_entry,
+    save_payment,
     set_entry_category,
 )
 
@@ -418,12 +421,15 @@ def confirmar_borrado(entry_id):
 def borrar(entry_id):
     """Borra de verdad, solo llega acá después de confirmar."""
 
+    entry = find_entry(entry_id)
+    era_compromiso = entry is not None and entry.get("type") == "compromiso"
+
     if delete_entry(entry_id):
         flash(f"Borré el registro #{entry_id}.", "ok")
     else:
         flash(f"El registro #{entry_id} ya no existía.", "error")
 
-    return redirect(url_for("index"))
+    return redirect(url_for("pagos" if era_compromiso else "index"))
 
 
 @app.route("/tareas/<int:entry_id>/hecha", methods=["POST"])
@@ -518,6 +524,93 @@ def ver_categoria():
         categorias_existentes=_categorias_existentes(tipo),
         format_money=format_money,
     )
+
+
+@app.route("/pagos")
+def pagos():
+    """Gastos fijos (alquiler, cuotas, tarjeta) y deudas a saldar, con
+    lo que falta pagar este mes. El estado de cada uno se calcula a partir
+    de sus pagos (commitment_status), no se guarda.
+    """
+
+    entries = load_entries()
+    hoy = date.today()
+    fijos, deudas, terminados = [], [], []
+
+    for entry in entries:
+        if entry.get("type") != "compromiso":
+            continue
+
+        compromiso = dict(entry, estado=commitment_status(entry, entries, hoy))
+
+        if compromiso["estado"]["terminado"]:
+            terminados.append(compromiso)
+        elif compromiso.get("tipo_compromiso") == "deuda":
+            deudas.append(compromiso)
+        else:
+            fijos.append(compromiso)
+
+    # Primero lo que falta pagar, ordenado por día de vencimiento (los
+    # que no tienen día, al final); lo ya pagado este mes, abajo.
+    fijos.sort(
+        key=lambda c: (
+            c["estado"]["pagado_este_mes"],
+            c.get("dia_vencimiento") or 32,
+        )
+    )
+
+    return render_template(
+        "pagos.html",
+        fijos=fijos,
+        deudas=deudas,
+        terminados=terminados,
+        falta_este_mes=sum(
+            c["amount"] for c in fijos if not c["estado"]["pagado_este_mes"]
+        ),
+        total_deudas=sum(c["estado"]["saldo"] for c in deudas),
+        format_money=format_money,
+    )
+
+
+@app.route("/pagos/nuevo", methods=["POST"])
+def nuevo_compromiso():
+    """Alta de un gasto fijo o una deuda desde el formulario de Pagos."""
+
+    try:
+        entry = save_commitment(
+            tipo=request.form.get("tipo", ""),
+            descripcion=request.form.get("descripcion", ""),
+            monto=request.form.get("monto", ""),
+            dia=request.form.get("dia", ""),
+            cuotas_total=request.form.get("cuotas_total", ""),
+            cuotas_pagadas=request.form.get("cuotas_pagadas", ""),
+            categoria=request.form.get("categoria", ""),
+            ya_pagado_este_mes=request.form.get("ya_pagado_este_mes") == "si",
+        )
+        flash(f"Agregado: {entry['description']}.", "ok")
+
+    except ValueError as error:
+        flash(str(error), "error")
+
+    return redirect(url_for("pagos"))
+
+
+@app.route("/pagos/<int:entry_id>/pagar", methods=["POST"])
+def pagar_compromiso(entry_id):
+    """Registra el pago como un gasto (entra en balances y en la torta)."""
+
+    try:
+        pago = save_payment(entry_id, request.form.get("monto", ""))
+        flash(
+            f"Pagado: {format_money(pago['amount'])} de {pago['description']}. "
+            "Quedó registrado como gasto.",
+            "ok",
+        )
+
+    except ValueError as error:
+        flash(str(error), "error")
+
+    return redirect(url_for("pagos"))
 
 
 @app.route("/categorias/unir", methods=["POST"])

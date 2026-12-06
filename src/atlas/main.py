@@ -19,6 +19,7 @@ from atlas.calculations import (  # noqa: E402, F401
     calculate_total_expenses,
     calculate_total_income,
     calculate_weekly_balance,
+    commitment_status,
     filter_by_period,
     get_due_daily_balances,
     get_due_reminders,
@@ -35,6 +36,7 @@ from atlas.parsing import (  # noqa: E402, F401
     build_corrected_text,
     detect_entry_type,
     detect_probable_typo,
+    parse_amount,
     parse_daily_balance_config,
     parse_expense,
     parse_id_command,
@@ -587,6 +589,152 @@ def mark_daily_balance_sent(entry_id: int, fecha: str) -> bool:
         return True
 
     return False
+
+
+def _append_entry(entry: dict) -> None:
+    """Agrega un registro al final del archivo (sin reescribir nada)."""
+
+    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    with DATA_FILE.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def save_commitment(
+    tipo: str,
+    descripcion: str,
+    monto: str,
+    dia: str = "",
+    cuotas_total: str = "",
+    cuotas_pagadas: str = "",
+    categoria: str = "",
+    ya_pagado_este_mes: bool = False,
+) -> dict:
+    """Crea un compromiso de pago: un gasto fijo mensual (con o sin
+    cuotas) o una deuda a saldar. Recibe los campos del formulario de la
+    web tal cual (texto) y los valida acá, para que la web no tenga que
+    saber las reglas.
+
+    No es un gasto: no suma en los totales ni en la torta. Lo que suma es
+    cada pago (ver save_payment).
+    """
+
+    if tipo not in ("fijo", "deuda"):
+        raise ValueError("Elegí si es un gasto fijo o una deuda.")
+
+    descripcion = " ".join(descripcion.split())
+
+    if not descripcion:
+        raise ValueError("Poné un nombre, por ejemplo: alquiler.")
+
+    amount = parse_amount(monto)
+
+    if amount is None:
+        raise ValueError("El monto tiene que ser un número mayor a cero, ej: 250000.")
+
+    entry = {
+        "id": _next_id(load_entries()),
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "type": "compromiso",
+        "tipo_compromiso": tipo,
+        "description": descripcion,
+        "amount": amount,
+    }
+
+    categoria = categoria.strip().lstrip("#").strip()
+
+    if categoria:
+        entry["categoria"] = "-".join(categoria.split())
+
+    if tipo == "fijo":
+        if dia.strip():
+            if not dia.strip().isdigit() or not 1 <= int(dia) <= 31:
+                raise ValueError("El día de vencimiento va del 1 al 31.")
+
+            entry["dia_vencimiento"] = int(dia)
+
+        if cuotas_total.strip():
+            if not cuotas_total.strip().isdigit() or int(cuotas_total) < 1:
+                raise ValueError("La cantidad de cuotas tiene que ser un número, ej: 36.")
+
+            entry["cuotas_total"] = int(cuotas_total)
+            pagadas = cuotas_pagadas.strip() or "0"
+
+            if not pagadas.isdigit() or int(pagadas) >= int(cuotas_total):
+                raise ValueError(
+                    "Las cuotas ya pagadas tienen que ser menos que el total."
+                )
+
+            entry["cuotas_pagadas_antes"] = int(pagadas)
+
+        if ya_pagado_este_mes:
+            entry["meses_pagados_aparte"] = [date.today().strftime("%Y-%m")]
+
+    tipo_texto = "fijo" if tipo == "fijo" else "deuda"
+    entry["text"] = f"{tipo_texto}: {descripcion} {format_money(amount)}"
+
+    _append_entry(entry)
+
+    return entry
+
+
+def save_payment(commitment_id: int, monto: str) -> dict:
+    """Registra un pago de un compromiso como un gasto normal, con
+    "pago_de" apuntando al compromiso. Así el pago entra solo en los
+    balances y en la torta, y el estado del compromiso se recalcula a
+    partir de sus pagos (commitment_status).
+
+    Rechaza un segundo pago de un fijo en el mismo mes, y cualquier pago
+    de algo ya terminado (cuotas completas o deuda saldada).
+    """
+
+    commitment = find_entry(commitment_id)
+
+    if commitment is None or commitment.get("type") != "compromiso":
+        raise ValueError(f"No encontré ningún pago fijo ni deuda con id #{commitment_id}.")
+
+    amount = parse_amount(monto)
+
+    if amount is None:
+        raise ValueError("El monto tiene que ser un número mayor a cero, ej: 250000.")
+
+    estado = commitment_status(commitment, load_entries(), date.today())
+
+    # La web esconde el botón una vez pagado, pero un doble toque en el
+    # celular (o reenviar el formulario) podría llegar igual: sin este
+    # control, el mismo mes quedaría pagado (y gastado) dos veces.
+    if estado["terminado"]:
+        raise ValueError(f"{commitment['description']} ya está terminado.")
+
+    if commitment.get("tipo_compromiso") == "fijo" and estado["pagado_este_mes"]:
+        raise ValueError(f"{commitment['description']} ya está pagado este mes.")
+
+    descripcion = commitment["description"]
+
+    # Sin categoría propia: un fijo usa su nombre ("alquiler"); las deudas
+    # van todas a "deudas", para no sumar una porción a la torta por cada
+    # una (suelen ser de una sola vez).
+    if commitment.get("categoria"):
+        categoria = commitment["categoria"]
+    elif commitment.get("tipo_compromiso") == "deuda":
+        categoria = "deudas"
+    else:
+        categoria = "-".join(descripcion.lower().split())
+
+    entry = {
+        "id": _next_id(load_entries()),
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "type": "gasto",
+        "text": f"gasto: {amount} {descripcion} #{categoria}",
+        "amount": amount,
+        "description": descripcion,
+        "categoria": categoria,
+        "pago_de": commitment_id,
+    }
+
+    _append_entry(entry)
+
+    return entry
 
 
 def show_entries(entry_type: str | None = None, period: str | None = None) -> None:

@@ -33,6 +33,17 @@ def _parse_amount(amount_text: str) -> int | None:
     return int(amount_text.replace(".", "").replace(",", ""))
 
 
+def parse_amount(amount_text: str) -> int | None:
+    """Monto escrito a mano en un formulario ("57.000", "$57000"), o None
+    si no es un monto válido mayor a cero.
+    """
+
+    limpio = amount_text.strip().replace("$", "").strip()
+    monto = _parse_amount(limpio)
+
+    return monto if monto else None
+
+
 def _parse_amount_entry(text: str, prefix: str) -> dict | None:
     """Extrae monto, descripción y categoría opcional de un texto con la
     forma "<prefijo> monto desc", más una "#categoria" opcional.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.22.0
+
+- Web: página nueva **Pagos** (`/pagos`, con un botón "Pagos ›" arriba en la principal) para gastos fijos y deudas.
+  - Gasto fijo: monto mensual, día de vencimiento opcional y, si es en cuotas, la cantidad total y las ya pagadas antes de usar Atlas (muestra "cuota 8 de 36" y cuánto falta en total). Al pagar la última cuota pasa a "Terminados".
+  - Deuda: total a devolver, se puede pagar en partes; muestra el saldo.
+  - Arriba: cuánto falta pagar este mes y cuánto se debe en total.
+- Cada pago es un gasto normal con `pago_de` (entra en balances y en la torta). Un fijo sin categoría usa su nombre; una deuda, "deudas". Un compromiso en sí no suma como gasto.
+- El estado (pagado este mes, vencido, cuotas, saldo) no se guarda: se calcula de los pagos (`commitment_status`), así no hay que correr nada al cambiar de mes.
+- No se puede pagar dos veces un fijo en el mismo mes ni algo ya terminado (doble toque en el celular).
+- 32 pruebas nuevas (415 en total).
+
 ## 0.21.1
 
 - Web: tema oscuro suave (gris casi neutro, con un degradé apenas violeta) en vez del claro, en las tres páginas. Verde y rojo de los montos más claros, para que se lean sobre fondo oscuro. Pedido de uso real: el fondo claro se veía "todo blanco".
