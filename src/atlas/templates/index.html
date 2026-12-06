@@ -336,7 +336,42 @@
     .panel-nota .tarjeta { border-left-color: var(--accent-nota); }
     .panel-recordatorio .tarjeta { border-left-color: var(--accent-recordatorio); }
     .panel-balance_diario .tarjeta { border-left-color: var(--accent-balance_diario); }
-    .tarjeta .contenido { min-width: 0; }
+    .tarjeta .contenido { min-width: 0; flex: 1; }
+    /* Casilla para marcar varios: el label agranda la zona que se puede
+       tocar en el celular. */
+    .tarjeta .marcar { display: flex; align-items: center; padding: 0.15rem 0.2rem 0 0; cursor: pointer; }
+    .tarjeta .marcar input { width: 1.1rem; height: 1.1rem; accent-color: var(--marca); cursor: pointer; }
+    form.lote {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--superficie-2);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 0.45rem 0.6rem;
+      margin-bottom: 0.6rem;
+      font-size: 0.8rem;
+    }
+    form.lote .lote-titulo { color: var(--texto-3); }
+    form.lote select, form.lote input[type=text] {
+      border: 1px solid var(--borde);
+      border-radius: 6px;
+      padding: 0.25rem 0.4rem;
+      font-size: 0.8rem;
+      min-width: 0;
+      max-width: 9rem;
+    }
+    form.lote button {
+      border: none;
+      background: var(--marca);
+      color: white;
+      border-radius: 999px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    form.lote button.peligro { background: transparent; border: 1px solid var(--accent-gasto); color: var(--accent-gasto); margin-left: auto; }
     .tarjeta .registro { word-break: break-word; }
     .tarjeta .meta { color: var(--texto-3); font-size: 0.75rem; margin-top: 0.15rem; }
     .tarjeta .acciones { display: flex; gap: 0.3rem; flex-shrink: 0; white-space: nowrap; }
@@ -544,14 +579,22 @@
   {{ barra_categorias(categorias_ingreso, "Ingresos por categoría", "Todavía no hay ingresos.", "ingreso", categorias_existentes_ingreso, torta_ingreso) }}
   {% endif %}
 
-  <div class="tabs">
+  {# Datos para volver acá (misma página, pestaña y período) después de
+     borrar, cambiar categoría o marcar hecha, en vez de arriba de todo. #}
+  {% macro volver_aca(tipo) %}
+  <input type="hidden" name="pagina" value="{{ pagina }}">
+  <input type="hidden" name="tab" value="{{ tipo }}">
+  <input type="hidden" name="periodo" value="{{ periodo or '' }}">
+  {% endmacro %}
+
+  <div class="tabs" id="registros">
     {% for seccion in secciones %}
     <input
       type="radio"
       name="tab"
       id="tab-{{ seccion.tipo }}"
       class="tab-radio"
-      {{ "checked" if loop.first else "" }}
+      {{ "checked" if seccion.tipo == tab_activa else "" }}
     >
     <label for="tab-{{ seccion.tipo }}" class="tab-label">
       {{ seccion.etiqueta }} ({{ seccion.entries | length }})
@@ -561,11 +604,38 @@
     {% for seccion in secciones %}
     <div class="tab-panel panel-{{ seccion.tipo }}">
       {% if seccion.entries %}
-      <details class="lista-registros">
+      <details class="lista-registros"{{ " open" if lista_abierta and seccion.tipo == tab_activa else "" }}>
         <summary>Ver registros</summary>
+        {# Acciones sobre los marcados. Las casillas de cada tarjeta se
+           unen a este formulario con form="lote-..." (un formulario no
+           puede ir dentro de otro, y cada tarjeta ya tiene los suyos).
+           Borrar va último: Enter en el campo de texto usa el primer
+           botón, y no debe ser el de borrar. #}
+        <form class="lote" id="lote-{{ seccion.tipo }}" method="post" action="{{ url_for('lote') }}">
+          {{ volver_aca(seccion.tipo) }}
+          <span class="lote-titulo">Marcados:</span>
+          {% if seccion.tipo in ["gasto", "ingreso"] %}
+          <select name="categoria_existente" aria-label="Categoría para los marcados">
+            <option value="">Sin categoría</option>
+            {% for cat in (categorias_existentes_gasto if seccion.tipo == "gasto" else categorias_existentes_ingreso) %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+          <input type="text" name="categoria_nueva" placeholder="o una nueva" aria-label="Categoría nueva para los marcados">
+          <button type="submit" name="accion" value="categoria">Cambiar categoría</button>
+          {% elif seccion.tipo == "tarea" %}
+          <button type="submit" name="accion" value="hecha">Marcar hechas</button>
+          {% endif %}
+          <button type="submit" name="accion" value="borrar" class="peligro">Borrar</button>
+        </form>
         <div class="feed">
           {% for entry in seccion.entries %}
           <div class="tarjeta">
+            {% if entry.id is not none %}
+            <label class="marcar" title="Marcar">
+              <input type="checkbox" name="ids" value="{{ entry.id }}" form="lote-{{ seccion.tipo }}" aria-label="Marcar #{{ entry.id }}">
+            </label>
+            {% endif %}
             <div class="contenido">
               {% if entry.type in ["gasto", "ingreso"] and entry.amount is defined %}
               <div class="registro registro-monto">
@@ -584,6 +654,7 @@
               {% if entry.id is not none %}
                 {% if entry.type == "tarea" and not entry.done %}
                 <form method="post" action="{{ url_for('hecha', entry_id=entry.id) }}">
+                  {{ volver_aca(seccion.tipo) }}
                   <button type="submit">Hecha</button>
                 </form>
                 {% endif %}
@@ -591,6 +662,7 @@
                 <details class="editar-categoria">
                   <summary>Categoría</summary>
                   <form method="post" action="{{ url_for('cambiar_categoria', entry_id=entry.id) }}">
+                    {{ volver_aca(seccion.tipo) }}
                     <select name="categoria_existente">
                       <option value="" {{ "selected" if not entry.categoria else "" }}>Sin categoría</option>
                       {% for cat in entry.categorias_existentes %}
@@ -602,7 +674,7 @@
                   </form>
                 </details>
                 {% endif %}
-                <a href="{{ url_for('confirmar_borrado', entry_id=entry.id) }}">Borrar</a>
+                <a href="{{ url_for('confirmar_borrado', entry_id=entry.id, pagina=pagina, tab=seccion.tipo, periodo=periodo) }}">Borrar</a>
               {% endif %}
             </div>
           </div>

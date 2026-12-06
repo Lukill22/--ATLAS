@@ -748,7 +748,8 @@ class TestTortaYDetalleDeCategoria:
                 f"/categoria/{entry_id}", data={"categoria_nueva": "comida"}
             )
 
-            assert respuesta.headers["Location"].endswith("/")
+            # Vuelve a la principal, a la pestaña Gastos (Sprint 23).
+            assert respuesta.headers["Location"].endswith("/?tab=gasto#registros")
 
     def test_volver_tipo_invalido_no_redirige_a_cualquier_lado(self):
         with archivo_temporal():
@@ -760,7 +761,8 @@ class TestTortaYDetalleDeCategoria:
                 data={"categoria_nueva": "comida", "volver_tipo": "https://malo.com"},
             )
 
-            assert respuesta.headers["Location"].endswith("/")
+            assert "malo.com" not in respuesta.headers["Location"]
+            assert respuesta.headers["Location"].endswith("/?tab=gasto#registros")
 
     def test_el_detalle_de_ingresos_funciona_igual(self):
         with archivo_temporal():
@@ -1020,15 +1022,15 @@ class TestPaginaNotas:
 
             respuesta = cliente().post(f"/tareas/{tarea['id']}/hecha")
 
-            assert respuesta.headers["Location"].endswith("/notas")
+            assert respuesta.headers["Location"].endswith("/notas?tab=tarea#registros")
 
     def test_borrar_una_nota_vuelve_a_notas_y_un_gasto_a_la_principal(self):
         with archivo_temporal():
             nota = save_entry("nota", "llamar al banco")
             gasto = save_entry("gasto", "gasto: 100 pan")
 
-            assert cliente().post(f"/borrar/{nota['id']}").headers["Location"].endswith("/notas")
-            assert cliente().post(f"/borrar/{gasto['id']}").headers["Location"].endswith("/")
+            assert cliente().post(f"/borrar/{nota['id']}").headers["Location"].endswith("/notas?tab=nota#registros")
+            assert cliente().post(f"/borrar/{gasto['id']}").headers["Location"].endswith("/?tab=gasto#registros")
 
     def test_comando_desde_notas_responde_en_notas(self):
         with archivo_temporal():
@@ -1036,3 +1038,119 @@ class TestPaginaNotas:
 
             assert "Ver comandos disponibles" in html
             assert '<input type="hidden" name="pagina" value="notas">' in html
+
+
+class TestVariosALaVez:
+    """Sprint 23: marcar varios registros y actuar sobre todos, y volver
+    a la misma pestaña en vez de arriba de todo."""
+
+    def test_cada_tarjeta_tiene_casilla_unida_al_formulario_de_su_pestana(self):
+        with archivo_temporal():
+            gasto = save_entry("gasto", "gasto: 100 pan")
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert f'name="ids" value="{gasto["id"]}" form="lote-gasto"' in html
+            assert 'id="lote-gasto"' in html
+
+    def test_borrar_varios_pasa_por_la_confirmacion_y_no_borra_directo(self):
+        with archivo_temporal():
+            a = save_entry("gasto", "gasto: 100 pan")
+            b = save_entry("gasto", "gasto: 200 leche")
+
+            respuesta = cliente().post(
+                "/lote", data={"accion": "borrar", "ids": [a["id"], b["id"]], "pagina": "plata", "tab": "gasto"}
+            )
+            html = respuesta.data.decode("utf-8")
+
+            assert respuesta.status_code == 200
+            assert "¿Borrar estos 2 registros?" in html
+            assert "pan" in html and "leche" in html
+            assert len(load_entries()) == 2
+
+    def test_confirmar_borra_solo_los_marcados_y_vuelve_a_la_pestana(self):
+        with archivo_temporal():
+            a = save_entry("nota", "uno")
+            b = save_entry("nota", "dos")
+            c = save_entry("nota", "tres")
+
+            respuesta = cliente().post(
+                "/lote/borrar", data={"ids": [a["id"], c["id"]], "pagina": "notas", "tab": "nota"}
+            )
+
+            assert [e["id"] for e in load_entries()] == [b["id"]]
+            assert respuesta.headers["Location"].endswith("/notas?tab=nota#registros")
+
+    def test_cambiar_categoria_a_varios(self):
+        with archivo_temporal():
+            a = save_entry("gasto", "gasto: 100 pan")
+            b = save_entry("gasto", "gasto: 200 leche")
+            otro = save_entry("gasto", "gasto: 300 nafta")
+
+            respuesta = cliente().post(
+                "/lote",
+                data={"accion": "categoria", "ids": [a["id"], b["id"]], "categoria_nueva": "Comida",
+                      "pagina": "plata", "tab": "gasto"},
+            )
+
+            categorias = {e["id"]: e.get("categoria") for e in load_entries()}
+            assert categorias[a["id"]] == categorias[b["id"]] == "comida"
+            assert categorias[otro["id"]] != "comida"
+            assert respuesta.headers["Location"].endswith("/?tab=gasto#registros")
+
+    def test_marcar_varias_tareas_hechas(self):
+        with archivo_temporal():
+            a = save_entry("tarea", "tarea: uno")
+            b = save_entry("tarea", "tarea: dos")
+
+            cliente().post("/lote", data={"accion": "hecha", "ids": [a["id"], b["id"]], "pagina": "notas", "tab": "tarea"})
+
+            assert all(e.get("done") for e in load_entries())
+
+    def test_sin_marcar_nada_avisa_y_no_hace_nada(self):
+        with archivo_temporal():
+            save_entry("gasto", "gasto: 100 pan")
+            c = cliente()
+
+            respuesta = c.post("/lote", data={"accion": "borrar", "pagina": "plata", "tab": "gasto"})
+            html = c.get(respuesta.headers["Location"]).data.decode("utf-8")
+
+            assert "No marcaste ningún registro." in html
+            assert len(load_entries()) == 1
+
+    def test_al_volver_la_pestana_queda_elegida_y_la_lista_abierta(self):
+        with archivo_temporal():
+            save_entry("nota", "uno")
+
+            html = cliente().get("/notas?tab=nota").data.decode("utf-8")
+
+            assert 'id="tab-nota"\n      class="tab-radio"\n      checked' in html
+            assert '<details class="lista-registros" open>' in html
+
+    def test_una_pestana_inventada_no_rompe(self):
+        with archivo_temporal():
+            respuesta = cliente().get("/?tab=<script>")
+
+            assert respuesta.status_code == 200
+            assert "<script>" not in respuesta.data.decode("utf-8")
+
+    def test_borrar_uno_desde_la_tarjeta_vuelve_a_la_misma_pestana(self):
+        with archivo_temporal():
+            nota = save_entry("nota", "uno")
+
+            html = cliente().get(f"/borrar/{nota['id']}?pagina=notas&tab=nota").data.decode("utf-8")
+
+            assert '<input type="hidden" name="tab" value="nota">' in html
+            assert 'href="/notas?tab=nota#registros">Cancelar' in html
+
+    def test_lote_desde_la_pagina_de_categoria_vuelve_a_esa_categoria(self):
+        with archivo_temporal():
+            a = save_entry("gasto", "gasto: 100 cosa")
+
+            respuesta = cliente().post(
+                "/lote",
+                data={"accion": "categoria", "ids": [a["id"]], "categoria_nueva": "varios",
+                      "volver_tipo": "gasto", "volver_nombre": "Sin categoría"},
+            )
+
+            assert "/categorias/ver?tipo=gasto" in respuesta.headers["Location"]

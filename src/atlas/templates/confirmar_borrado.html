@@ -50,13 +50,13 @@
       border-left: 4px solid var(--peligro);
       border-radius: 14px;
       padding: 0.9rem 1rem;
-      margin: 0 0 1.5rem;
+      margin: 0 0 0.5rem;
       word-break: break-word;
       box-shadow: var(--sombra);
       font-size: 0.95rem;
     }
     .registro .meta { color: var(--texto-3); font-size: 0.8rem; margin-top: 0.3rem; }
-    .acciones { display: flex; gap: 0.6rem; align-items: center; }
+    .acciones { margin-top: 1.2rem; display: flex; gap: 0.6rem; align-items: center; }
     button.borrar {
       background: var(--peligro);
       color: white;
@@ -84,15 +84,23 @@
 <body>
   <div class="marca">
     <span class="logo">A</span>
-    <h1>¿Borrar este registro?</h1>
+    <h1>{% if entries | length == 1 %}¿Borrar este registro?{% else %}¿Borrar estos {{ entries | length }} registros?{% endif %}</h1>
   </div>
+  {% for entry in entries %}
   <div class="registro">
     #{{ entry.id }} — {{ format_entry_summary(entry) }}
     <div class="meta">Fecha: {{ entry.created_at or "Fecha desconocida" }}</div>
   </div>
-  <form method="post" action="{{ url_for('borrar', entry_id=entry.id) }}" class="acciones">
-    <button type="submit" class="borrar">Sí, borrar</button>
-    <a class="cancelar" href="{{ url_for(volver) }}">Cancelar</a>
+  {% endfor %}
+  <form method="post" action="{{ url_for('borrar_varios') }}" class="acciones">
+    {% for entry in entries %}
+    <input type="hidden" name="ids" value="{{ entry.id }}">
+    {% endfor %}
+    {% for campo, valor in campos_volver.items() %}
+    <input type="hidden" name="{{ campo }}" value="{{ valor }}">
+    {% endfor %}
+    <button type="submit" class="borrar">Sí, borrar{% if entries | length > 1 %} los {{ entries | length }}{% endif %}</button>
+    <a class="cancelar" href="{{ url_cancelar }}">Cancelar</a>
   </form>
 </body>
 </html>

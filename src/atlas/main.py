@@ -369,8 +369,9 @@ def find_entry(entry_id: int) -> dict | None:
     return None
 
 
-def delete_entry(entry_id: int) -> bool:
-    """Borra el registro con el id dado. Devuelve True si existía.
+def delete_entries(entry_ids: set[int]) -> int:
+    """Borra todos los registros con esos ids, reescribiendo el archivo
+    una sola vez (no una por registro). Devuelve cuántos borró.
 
     Las líneas que Atlas no puede leer se conservan tal cual: borrar un
     registro nunca debe llevarse puesto otro.
@@ -382,17 +383,23 @@ def delete_entry(entry_id: int) -> bool:
     for line in lines:
         entry = _parse_line(line)
 
-        if entry is not None and entry.get("id") == entry_id:
+        if entry is not None and entry.get("id") in entry_ids:
             continue
 
         remaining.append(line)
 
-    if len(remaining) == len(lines):
-        return False
+    borrados = len(lines) - len(remaining)
 
-    _write_lines(remaining)
+    if borrados:
+        _write_lines(remaining)
 
-    return True
+    return borrados
+
+
+def delete_entry(entry_id: int) -> bool:
+    """Borra el registro con el id dado. Devuelve True si existía."""
+
+    return delete_entries({entry_id}) == 1
 
 
 def mark_task_done(entry_id: int) -> str:

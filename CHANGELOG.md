@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0
+
+- Web: después de borrar, cambiar una categoría o marcar una tarea como hecha, se vuelve a la **misma pestaña, con la lista abierta y en el mismo lugar** (`?tab=...#registros`), en vez de arriba de todo en la primera pestaña. Pedido de uso real.
+- Marcar varios: cada tarjeta tiene una casilla y arriba de la lista una barra con acciones para los marcados: cambiar categoría (gastos e ingresos), marcar hechas (tareas) y borrar. También en la página de cada categoría, para ordenar "Sin categoría" de a muchos.
+- Borrar (uno o varios) sigue pasando por la confirmación, que ahora lista todo lo que se va a borrar. El archivo se reescribe una sola vez (`delete_entries`).
+- Sin JavaScript: las casillas se unen al formulario de la barra con el atributo `form`.
+- 10 pruebas nuevas (434 en total).
+
 ## 0.23.0
 
 - Web: notas, ideas, tareas, recordatorios y balance diario pasan a su propia página, **Notas** (`/notas`). La principal queda solo para la plata (balances, tortas, gastos e ingresos). Pedido de uso real: las notas e ideas mezcladas con los ingresos no se distinguían.

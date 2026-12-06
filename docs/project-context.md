@@ -364,6 +364,16 @@ Plata (la principal), Pagos y Notas. Plata y Notas usan la misma
 plantilla (`index.html`, con `pagina`), para no mantener dos copias. 424
 pruebas automatizadas en total.
 
+### Sprint 23: acciones sobre varios y volver al mismo lugar — terminado
+
+Uso real: borrar o cambiar un registro mandaba arriba de todo, a la
+primera pestaña y con la lista cerrada, y solo se podía de a uno. Ahora
+cada acción vuelve a la misma pestaña con la lista abierta, y se pueden
+marcar varios para cambiarles la categoría, marcarlos hechos o borrarlos
+(siempre con confirmación). La dirección de vuelta se arma con `url_for`
+desde campos conocidos, nunca desde una URL del formulario. 434 pruebas
+automatizadas en total.
+
 ## Funciones actuales
 
 ```text

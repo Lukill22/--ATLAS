@@ -41,6 +41,7 @@ from atlas.main import (  # noqa: E402
     calculate_total_balance,
     calculate_weekly_balance,
     commitment_status,
+    delete_entries,
     delete_entry,
     detect_entry_type,
     detect_probable_typo,
@@ -309,6 +310,12 @@ def _render_index(
 
     maximo = _MAX_POR_SECCION[pagina]
 
+    # ?tab=gasto (después de borrar o cambiar algo) deja elegida esa
+    # pestaña y con la lista abierta, para seguir donde se estaba.
+    tab_pedida = request.args.get("tab", "")
+    tipos_de_la_pagina = [tipo for tipo, _ in _SECCIONES_POR_PAGINA[pagina]]
+    tab_activa = tab_pedida if tab_pedida in tipos_de_la_pagina else tipos_de_la_pagina[0]
+
     for tipo, etiqueta in _SECCIONES_POR_PAGINA[pagina]:
         de_este_tipo = [entry for entry in entries if entry.get("type") == tipo]
         secciones.append(
@@ -323,6 +330,8 @@ def _render_index(
         "index.html",
         pagina=pagina,
         secciones=secciones,
+        tab_activa=tab_activa,
+        lista_abierta=tab_pedida in tipos_de_la_pagina,
         periodo=periodo,
         pendiente=pendiente,
         respuesta=respuesta,
@@ -439,16 +448,83 @@ def confirmar_agregar():
     return _volver_a(_pagina_actual())
 
 
-def _pagina_de(entry: dict | None) -> str:
-    """La página donde vive un registro (para volver ahí después de
-    borrarlo o al cancelar)."""
+# Campos que viajan en cada formulario para saber a dónde volver.
+_CAMPOS_VOLVER = ("pagina", "tab", "periodo", "volver_tipo", "volver_nombre", "volver_periodo")
 
-    tipo = (entry or {}).get("type")
 
-    if tipo == "compromiso":
-        return "pagos"
+def _campos_volver(datos) -> dict:
+    """Los campos de "a dónde volver" que vinieron en el pedido, para
+    pasarlos a la pantalla de confirmación y que sigan viajando."""
 
-    return "notas" if tipo in _TIPOS_DE_NOTAS else "index"
+    return {campo: datos.get(campo, "") for campo in _CAMPOS_VOLVER if datos.get(campo)}
+
+
+def _url_volver(datos, entry: dict | None = None) -> str:
+    """A dónde volver después de una acción (borrar, cambiar categoría,
+    marcar hecha): la misma página, la misma pestaña, con la lista abierta
+    y en el mismo lugar (#registros), en vez de arriba de todo.
+
+    datos son los campos del formulario (o de la dirección). Si no dicen
+    nada (por ejemplo "borrar 5" escrito en el cuadro), se deduce del
+    registro: una nota vuelve a Notas, un gasto a Plata. La dirección se
+    arma siempre con url_for a partir de esos datos: nunca se redirige a
+    una URL que venga escrita en el formulario.
+    """
+
+    volver_tipo = datos.get("volver_tipo", "")
+
+    if volver_tipo in ("gasto", "ingreso") and datos.get("volver_nombre"):
+        return url_for(
+            "ver_categoria",
+            tipo=volver_tipo,
+            nombre=datos.get("volver_nombre"),
+            periodo=datos.get("volver_periodo") or None,
+        )
+
+    pagina = datos.get("pagina", "")
+    tab = datos.get("tab", "")
+
+    if not pagina and entry is not None:
+        if entry.get("type") == "compromiso":
+            pagina = "pagos"
+        else:
+            tab = tab or entry.get("type", "")
+
+    if pagina == "pagos":
+        return url_for("pagos")
+
+    if pagina not in _SECCIONES_POR_PAGINA:
+        pagina = "notas" if tab in _TIPOS_DE_NOTAS else "plata"
+
+    tipos_de_la_pagina = {tipo for tipo, _ in _SECCIONES_POR_PAGINA[pagina]}
+
+    if tab not in tipos_de_la_pagina:
+        tab = None
+
+    periodo = datos.get("periodo")
+
+    return url_for(
+        "notas" if pagina == "notas" else "index",
+        tab=tab,
+        periodo=periodo if periodo in ("hoy", "mes") else None,
+        _anchor="registros" if tab else None,
+    )
+
+
+def _ids_marcados(datos) -> list[int]:
+    """Los ids de las casillas marcadas (se ignora lo que no sea un número)."""
+
+    return [int(valor) for valor in datos.getlist("ids") if valor.isdigit()]
+
+
+def _render_confirmar_borrado(entries: list[dict], datos):
+    return render_template(
+        "confirmar_borrado.html",
+        entries=entries,
+        campos_volver=_campos_volver(datos),
+        url_cancelar=_url_volver(datos, entries[0]),
+        format_entry_summary=format_entry_summary,
+    )
 
 
 @app.route("/borrar/<int:entry_id>")
@@ -465,17 +541,12 @@ def confirmar_borrado(entry_id):
         flash(f"No encontré ningún registro con id #{entry_id}.", "error")
         return redirect(url_for("index"))
 
-    return render_template(
-        "confirmar_borrado.html",
-        entry=entry,
-        volver=_pagina_de(entry),
-        format_entry_summary=format_entry_summary,
-    )
+    return _render_confirmar_borrado([entry], request.args)
 
 
 @app.route("/borrar/<int:entry_id>", methods=["POST"])
 def borrar(entry_id):
-    """Borra de verdad, solo llega acá después de confirmar."""
+    """Borra un registro (después de confirmar)."""
 
     entry = find_entry(entry_id)
 
@@ -484,7 +555,63 @@ def borrar(entry_id):
     else:
         flash(f"El registro #{entry_id} ya no existía.", "error")
 
-    return redirect(url_for(_pagina_de(entry)))
+    return redirect(_url_volver(request.form, entry))
+
+
+@app.route("/lote", methods=["POST"])
+def lote():
+    """Una acción sobre todos los registros marcados con la casilla:
+    "borrar" (pasa primero por la confirmación, nunca borra directo),
+    "categoria" (gastos e ingresos) o "hecha" (tareas).
+    """
+
+    ids = _ids_marcados(request.form)
+    accion = request.form.get("accion", "")
+
+    if not ids:
+        flash("No marcaste ningún registro.", "error")
+        return redirect(_url_volver(request.form))
+
+    if accion == "borrar":
+        entries = [entry for entry in map(find_entry, ids) if entry is not None]
+
+        if not entries:
+            flash("Esos registros ya no existen.", "error")
+            return redirect(_url_volver(request.form))
+
+        return _render_confirmar_borrado(entries, request.form)
+
+    if accion == "categoria":
+        categoria_nueva = request.form.get("categoria_nueva", "").strip()
+        categoria = categoria_nueva or request.form.get("categoria_existente", "")
+        cambiados = sum(set_entry_category(i, categoria) == "ok" for i in ids)
+        destino = f'"{categoria.strip().lower()}"' if categoria.strip() else "sin categoría"
+        flash(f"Pasé {cambiados} registro(s) a {destino}.", "ok")
+
+    elif accion == "hecha":
+        hechas = sum(mark_task_done(i) == "ok" for i in ids)
+        flash(f"Marqué {hechas} tarea(s) como hechas.", "ok")
+
+    else:
+        flash("No entendí qué hacer con los marcados.", "error")
+
+    return redirect(_url_volver(request.form))
+
+
+@app.route("/lote/borrar", methods=["POST"])
+def borrar_varios():
+    """Borra de verdad los registros confirmados (uno o varios)."""
+
+    ids = _ids_marcados(request.form)
+    primero = find_entry(ids[0]) if ids else None
+    borrados = delete_entries(set(ids))
+
+    if borrados:
+        flash(f"Borré {borrados} registro(s).", "ok")
+    else:
+        flash("Esos registros ya no existían.", "error")
+
+    return redirect(_url_volver(request.form, primero))
 
 
 @app.route("/tareas/<int:entry_id>/hecha", methods=["POST"])
@@ -500,7 +627,7 @@ def hecha(entry_id):
     else:
         flash(f"No encontré ninguna tarea con id #{entry_id}.", "error")
 
-    return redirect(url_for("notas"))
+    return redirect(_url_volver(request.form, find_entry(entry_id)))
 
 
 @app.route("/categoria/<int:entry_id>", methods=["POST"])
@@ -524,23 +651,7 @@ def cambiar_categoria(entry_id):
     else:
         flash(f"No encontré ningún registro con id #{entry_id}.", "error")
 
-    # Si se reasignó desde la página de una categoría, volver ahí (para
-    # seguir ordenando los que quedan) en vez de a la principal. Se arma
-    # la dirección con url_for a partir de los datos, nunca se redirige a
-    # una URL que venga escrita en el formulario.
-    volver_tipo = request.form.get("volver_tipo", "")
-
-    if volver_tipo in ("gasto", "ingreso"):
-        return redirect(
-            url_for(
-                "ver_categoria",
-                tipo=volver_tipo,
-                nombre=request.form.get("volver_nombre", ""),
-                periodo=request.form.get("volver_periodo") or None,
-            )
-        )
-
-    return redirect(url_for("index"))
+    return redirect(_url_volver(request.form, find_entry(entry_id)))
 
 
 @app.route("/categorias/ver")

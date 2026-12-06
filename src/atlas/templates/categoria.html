@@ -63,6 +63,41 @@
       padding: 0.6rem 0.9rem;
       box-shadow: var(--sombra);
     }
+    .tarjeta { display: flex; gap: 0.6rem; align-items: flex-start; }
+    .tarjeta .cuerpo { flex: 1; min-width: 0; }
+    .tarjeta .marcar { display: flex; padding-top: 0.15rem; cursor: pointer; }
+    .tarjeta .marcar input { width: 1.1rem; height: 1.1rem; accent-color: var(--marca); cursor: pointer; }
+    form.lote {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--superficie-2);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 0.45rem 0.6rem;
+      margin-bottom: 0.6rem;
+      font-size: 0.8rem;
+    }
+    form.lote .lote-titulo { color: var(--texto-3); }
+    form.lote select, form.lote input[type=text] {
+      border: 1px solid var(--borde);
+      border-radius: 6px;
+      padding: 0.25rem 0.4rem;
+      font-size: 0.8rem;
+      min-width: 0;
+      max-width: 9rem;
+    }
+    form.lote button {
+      border: none;
+      background: var(--marca);
+      color: white;
+      border-radius: 999px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    form.lote button.peligro { background: transparent; border: 1px solid #fb7185; color: #fb7185; margin-left: auto; }
     .tarjeta .registro { overflow-wrap: anywhere; }
     .tarjeta .registro strong { margin-right: 0.3rem; }
     .tarjeta .meta { color: var(--texto-3); font-size: 0.75rem; margin-top: 0.15rem; }
@@ -120,9 +155,33 @@
   </div>
 
   {% if entries %}
+  {# Marcar varios y pasarlos juntos a otra categoría (o borrarlos). Las
+     casillas se unen a este formulario con form="lote". Borrar va último:
+     Enter en el campo de texto usa el primer botón. #}
+  <form class="lote" id="lote" method="post" action="{{ url_for('lote') }}">
+    <input type="hidden" name="volver_tipo" value="{{ tipo }}">
+    <input type="hidden" name="volver_nombre" value="{{ nombre }}">
+    <input type="hidden" name="volver_periodo" value="{{ periodo or '' }}">
+    <span class="lote-titulo">Marcados:</span>
+    <select name="categoria_existente" aria-label="Categoría para los marcados">
+      <option value="">Sin categoría</option>
+      {% for cat in categorias_existentes %}
+      <option value="{{ cat }}">{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="categoria_nueva" placeholder="o una nueva" aria-label="Categoría nueva para los marcados">
+    <button type="submit" name="accion" value="categoria">Cambiar categoría</button>
+    <button type="submit" name="accion" value="borrar" class="peligro">Borrar</button>
+  </form>
   <div class="feed">
     {% for entry in entries %}
     <div class="tarjeta">
+      {% if entry.id is defined and entry.id is not none %}
+      <label class="marcar" title="Marcar">
+        <input type="checkbox" name="ids" value="{{ entry.id }}" form="lote" aria-label="Marcar #{{ entry.id }}">
+      </label>
+      {% endif %}
+      <div class="cuerpo">
       <div class="registro">
         <strong>{{ format_money(entry.amount) }}</strong>
         {% if entry.description and entry.description != "Sin descripción" %}{{ entry.description }}{% endif %}
@@ -155,6 +214,7 @@
         </form>
       </details>
       {% endif %}
+      </div>
     </div>
     {% endfor %}
   </div>
