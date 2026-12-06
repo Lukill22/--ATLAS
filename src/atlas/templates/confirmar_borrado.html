@@ -5,15 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Atlas — confirmar borrado</title>
   <style>
-    :root { --marca: #4f46e5; --marca-oscuro: #4338ca; --peligro: #e11d48; }
+    :root {
+      /* Tema claro suave: sin blanco puro, para que no encandile. */
+      --fondo: #e7e4dd;
+      --superficie: #f3f1ec;
+      --superficie-2: #ebe8e1;
+      --hover: #e4e0f2;
+      --borde: #d5d1c7;
+      --texto: #2b2a27;
+      --texto-2: #4a4843;
+      --texto-3: #6f6c64;
+      --marca: #4f46e5; --marca-oscuro: #4338ca; --peligro: #e11d48; }
     * { box-sizing: border-box; }
     body {
       font-family: system-ui, sans-serif;
       max-width: 480px;
       margin: 3rem auto;
       padding: 0 1rem;
-      color: #1a1a1a;
-      background: linear-gradient(180deg, #f3f1ff 0%, #f4f5f7 220px);
+      color: var(--texto);
+      background: var(--fondo);
     }
     .marca { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 1.2rem; }
     .marca .logo {
@@ -32,7 +42,7 @@
     }
     h1 { margin: 0; font-size: 1.15rem; }
     .registro {
-      background: white;
+      background: var(--superficie);
       border-left: 4px solid var(--peligro);
       border-radius: 14px;
       padding: 0.9rem 1rem;
@@ -41,7 +51,7 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
       font-size: 0.95rem;
     }
-    .registro .meta { color: #999; font-size: 0.8rem; margin-top: 0.3rem; }
+    .registro .meta { color: var(--texto-3); font-size: 0.8rem; margin-top: 0.3rem; }
     .acciones { display: flex; gap: 0.6rem; align-items: center; }
     button.borrar {
       background: var(--peligro);
@@ -56,8 +66,8 @@
     a.cancelar {
       padding: 0.55rem 1.1rem;
       border-radius: 999px;
-      background: #e5e7eb;
-      color: #1a1a1a;
+      background: var(--borde);
+      color: var(--texto);
       text-decoration: none;
       font-size: 0.9rem;
     }

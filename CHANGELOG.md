@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0
+
+- Web: "Gastos por categoría" e "Ingresos por categoría" ahora son una torta (dona) con el total en el centro, en vez de la barra apilada. Sigue sin JavaScript (`conic-gradient` armado en `web.py`).
+- Cada categoría de la leyenda es un link a su página (`/categorias/ver`): total, cantidad y cada registro, respetando el filtro de período. Ahí se puede pasar cada registro a otra categoría con un toque (o escribir una nueva), y la página vuelve a sí misma para seguir ordenando. Pensado sobre todo para vaciar "Sin categoría".
+- 12 pruebas nuevas (383 en total).
+
 ## 0.20.0 (en prueba, sin conectar todavía)
 
 - Bot de WhatsApp (`src/atlas/whatsapp_bot.py`), con la API oficial de Meta. Entiende lo mismo que el bot de Telegram, con los mismos botones. Falta el alta en Meta y el túnel (ver README): hasta entonces no recibe nada.

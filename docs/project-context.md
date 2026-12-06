@@ -330,6 +330,17 @@ Meta y el número autorizado. Los recordatorios y el balance diario siguen
 saliendo por Telegram. Falta el alta en Meta, el túnel y la prueba en vivo.
 371 pruebas automatizadas en total.
 
+### Sprint 20: torta y detalle por categoría — terminado
+
+Uso real de la web: el usuario pidió ver gastos/ingresos como torta (en el
+Sprint 14 había elegido la barra; ahora, con más categorías, prefirió la
+torta) y poder entrar a cada categoría, sobre todo a "Sin categoría", para
+reasignar registros. La torta es una dona con `conic-gradient` (sin
+JavaScript); la leyenda, con monto y %, sigue siendo la que da los valores
+exactos. Cada categoría lleva a `/categorias/ver`, con botones de un toque
+para mover cada registro a otra categoría. 383 pruebas automatizadas en
+total.
+
 ## Funciones actuales
 
 ```text

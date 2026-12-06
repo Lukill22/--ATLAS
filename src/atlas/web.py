@@ -123,6 +123,62 @@ def _con_color_y_porcentaje(items: list[dict]) -> list[dict]:
     ]
 
 
+def _gradiente_torta(items: list[dict]) -> str:
+    """Arma el `conic-gradient` de CSS que dibuja la torta, sin
+    JavaScript: cada categoría ocupa una porción del círculo
+    proporcional a su monto.
+
+    Usa los montos exactos (no el "pct" redondeado de la leyenda) para
+    que las porciones sumen justo 100% y no quede un hueco o un pedazo
+    encimado por culpa del redondeo.
+    """
+
+    total = sum(item["total"] for item in items)
+
+    if not total:
+        return "#ebe8e1"
+
+    tramos = []
+    acumulado = 0.0
+
+    for item in items:
+        desde = acumulado
+        acumulado += item["total"] / total * 100
+        tramos.append(f"{item['color']} {desde:.2f}% {acumulado:.2f}%")
+
+    return "conic-gradient(" + ", ".join(tramos) + ")"
+
+
+def _entries_de_categoria(entries: list[dict], tipo: str, nombre: str) -> list[dict]:
+    """Los gastos o ingresos que caen dentro de una porción de la torta.
+
+    "Sin categoría" son los que no tienen ninguna. "Otras" son los de
+    las categorías chicas que group_by_category juntó porque había más
+    de 8 (las que no aparecen con nombre propio en la torta).
+    """
+
+    de_este_tipo = [
+        entry
+        for entry in entries
+        if entry.get("type") == tipo and isinstance(entry.get("amount"), int | float)
+    ]
+
+    if nombre == "Sin categoría":
+        return [entry for entry in de_este_tipo if not entry.get("categoria")]
+
+    if nombre == "Otras":
+        con_nombre_propio = {
+            item["categoria"] for item in group_by_category(entries, tipo)
+        }
+        return [
+            entry
+            for entry in de_este_tipo
+            if entry.get("categoria") and entry["categoria"] not in con_nombre_propio
+        ]
+
+    return [entry for entry in de_este_tipo if entry.get("categoria") == nombre]
+
+
 def _categorias_existentes(entry_type: str) -> list[str]:
     """Todas las categorías ya usadas alguna vez para ese tipo (gasto o
     ingreso), sin importar el filtro de período actual — unir o elegir
@@ -241,6 +297,8 @@ def _render_index(pendiente=None, respuesta=None, respuesta_es_ayuda=False):
         balance_total=calculate_total_balance(load_entries()),
         categorias_gasto=categorias_gasto,
         categorias_ingreso=categorias_ingreso,
+        torta_gasto=_gradiente_torta(categorias_gasto),
+        torta_ingreso=_gradiente_torta(categorias_ingreso),
         categorias_existentes_gasto=categorias_existentes["gasto"],
         categorias_existentes_ingreso=categorias_existentes["ingreso"],
         format_money=format_money,
@@ -405,7 +463,61 @@ def cambiar_categoria(entry_id):
     else:
         flash(f"No encontré ningún registro con id #{entry_id}.", "error")
 
+    # Si se reasignó desde la página de una categoría, volver ahí (para
+    # seguir ordenando los que quedan) en vez de a la principal. Se arma
+    # la dirección con url_for a partir de los datos, nunca se redirige a
+    # una URL que venga escrita en el formulario.
+    volver_tipo = request.form.get("volver_tipo", "")
+
+    if volver_tipo in ("gasto", "ingreso"):
+        return redirect(
+            url_for(
+                "ver_categoria",
+                tipo=volver_tipo,
+                nombre=request.form.get("volver_nombre", ""),
+                periodo=request.form.get("volver_periodo") or None,
+            )
+        )
+
     return redirect(url_for("index"))
+
+
+@app.route("/categorias/ver")
+def ver_categoria():
+    """Detalle de una porción de la torta: total, cantidad, y cada
+    registro con un control para pasarlo a otra categoría. Pensado sobre
+    todo para ordenar los "Sin categoría".
+    """
+
+    tipo = request.args.get("tipo", "")
+    nombre = request.args.get("nombre", "")
+    periodo = request.args.get("periodo") or None
+
+    if tipo not in ("gasto", "ingreso") or not nombre:
+        flash("No encontré esa categoría.", "error")
+        return redirect(url_for("index"))
+
+    entries = filter_by_period(load_entries(), periodo)
+    de_la_categoria = list(reversed(_entries_de_categoria(entries, tipo, nombre)))
+    total = sum(entry["amount"] for entry in de_la_categoria)
+
+    color = dict(
+        (item["categoria"], item["color"])
+        for item in _con_color_y_porcentaje(group_by_category(entries, tipo))
+    ).get(nombre, _GRIS_OTRAS)
+
+    return render_template(
+        "categoria.html",
+        tipo=tipo,
+        tipo_plural="Gastos" if tipo == "gasto" else "Ingresos",
+        nombre=nombre,
+        periodo=periodo,
+        color=color,
+        entries=de_la_categoria,
+        total=total,
+        categorias_existentes=_categorias_existentes(tipo),
+        format_money=format_money,
+    )
 
 
 @app.route("/categorias/unir", methods=["POST"])

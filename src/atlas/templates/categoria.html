@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas — {{ nombre }}</title>
+  <style>
+    :root {
+      /* Tema claro suave: sin blanco puro, para que no encandile. */
+      --fondo: #e7e4dd;
+      --superficie: #f3f1ec;
+      --superficie-2: #ebe8e1;
+      --hover: #e4e0f2;
+      --borde: #d5d1c7;
+      --texto: #2b2a27;
+      --texto-2: #4a4843;
+      --texto-3: #6f6c64;
+      --marca: #4f46e5; --marca-oscuro: #4338ca; }
+    * { box-sizing: border-box; }
+    input, select { background: var(--superficie-2); color: var(--texto); }
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 640px;
+      margin: 1.5rem auto;
+      padding: 0 1rem 2rem;
+      color: var(--texto);
+      background: var(--fondo);
+    }
+    a.volver {
+      display: inline-block;
+      color: var(--marca);
+      text-decoration: none;
+      font-size: 0.9rem;
+      margin-bottom: 0.8rem;
+    }
+    .encabezado {
+      background: var(--superficie);
+      border-radius: 14px;
+      border-left: 6px solid {{ color }};
+      padding: 0.8rem 1rem;
+      margin-bottom: 0.9rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .encabezado .tipo { font-size: 0.75rem; color: var(--texto-3); }
+    .encabezado h1 { margin: 0.1rem 0 0.3rem; font-size: 1.3rem; overflow-wrap: anywhere; }
+    .encabezado .total { font-size: 1.2rem; font-weight: 700; }
+    .encabezado .cantidad { color: var(--texto-3); font-size: 0.85rem; margin-left: 0.4rem; }
+    .ayuda { color: var(--texto-3); font-size: 0.85rem; margin: 0 0 0.9rem; }
+
+    .flash { padding: 0.6rem 0.8rem; border-radius: 10px; margin-bottom: 0.8rem; font-size: 0.9rem; }
+    .flash.ok { background: #d9e8d9; color: #1e4620; }
+    .flash.error { background: #f0dad6; color: #7a1a1a; }
+
+    .feed { display: flex; flex-direction: column; gap: 0.5rem; }
+    .tarjeta {
+      background: var(--superficie);
+      border-radius: 14px;
+      border-left: 4px solid {{ color }};
+      padding: 0.6rem 0.9rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .tarjeta .registro { overflow-wrap: anywhere; }
+    .tarjeta .registro strong { margin-right: 0.3rem; }
+    .tarjeta .meta { color: var(--texto-3); font-size: 0.75rem; margin-top: 0.15rem; }
+
+    /* Reasignar: un toque en una categoría ya existente alcanza (pensado
+       para el celular); "nueva" es para una que todavía no existe. */
+    .reasignar { margin-top: 0.35rem; font-size: 0.8rem; }
+    .reasignar summary {
+      cursor: pointer;
+      color: var(--texto-3);
+      list-style: none;
+      display: inline-block;
+    }
+    .reasignar summary::-webkit-details-marker { display: none; }
+    .reasignar summary::after { content: " ›"; }
+    .reasignar[open] summary { color: var(--marca); }
+    .reasignar form { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+    .reasignar select, .reasignar input[type=text] {
+      flex: 1;
+      min-width: 8rem;
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.85rem;
+    }
+    .reasignar button {
+      border: none;
+      background: var(--marca);
+      color: white;
+      border-radius: 999px;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .vacio { color: var(--texto-3); font-size: 0.9rem; padding: 0.4rem 0.2rem; }
+  </style>
+</head>
+<body>
+  <a class="volver" href="{{ url_for('index', periodo=periodo) }}">‹ Volver</a>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for categoria, mensaje in messages %}
+      <div class="flash {{ categoria }}">{{ mensaje }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <div class="encabezado">
+    <div class="tipo">
+      {{ tipo_plural }} ·
+      {% if periodo == "hoy" %}hoy{% elif periodo == "mes" %}este mes{% else %}todo{% endif %}
+    </div>
+    <h1>{{ nombre }}</h1>
+    <span class="total">{{ format_money(total) }}</span>
+    <span class="cantidad">{{ entries | length }} registro(s)</span>
+  </div>
+
+  {% if entries %}
+  <div class="feed">
+    {% for entry in entries %}
+    <div class="tarjeta">
+      <div class="registro">
+        <strong>{{ format_money(entry.amount) }}</strong>
+        {% if entry.description and entry.description != "Sin descripción" %}{{ entry.description }}{% endif %}
+      </div>
+      <div class="meta">
+        #{{ entry.id if entry.id is defined and entry.id is not none else "?" }} ·
+        {{ (entry.created_at or "Fecha desconocida") | replace("T", " ") | truncate(16, True, "") }}
+        {% if nombre == "Otras" and entry.categoria %} · {{ entry.categoria }}{% endif %}
+      </div>
+
+      {% if entry.id is defined and entry.id is not none %}
+      {# Cambiar de categoría queda escondido detrás de "Cambiar
+         categoría" y solo se aplica al tocar "Guardar": antes, un toque
+         en una categoría movía el registro en el acto, y en el celular
+         eso terminaba moviendo registros sin querer. #}
+      <details class="reasignar">
+        <summary>Cambiar categoría</summary>
+        <form method="post" action="{{ url_for('cambiar_categoria', entry_id=entry.id) }}">
+          <input type="hidden" name="volver_tipo" value="{{ tipo }}">
+          <input type="hidden" name="volver_nombre" value="{{ nombre }}">
+          <input type="hidden" name="volver_periodo" value="{{ periodo or '' }}">
+          <select name="categoria_existente" aria-label="Categoría">
+            <option value="" {{ "selected" if not entry.categoria else "" }}>Sin categoría</option>
+            {% for cat in categorias_existentes %}
+            <option value="{{ cat }}" {{ "selected" if cat == entry.categoria else "" }}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+          <input type="text" name="categoria_nueva" placeholder="o escribí una nueva" aria-label="Categoría nueva">
+          <button type="submit">Guardar</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="vacio">
+    {% if nombre == "Sin categoría" %}¡Listo! No queda nada sin categoría acá.{% else %}No hay registros en esta categoría.{% endif %}
+  </p>
+  {% endif %}
+</body>
+</html>

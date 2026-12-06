@@ -654,6 +654,207 @@ class TestUnirCategorias:
             assert "Unir categorías" not in html
 
 
+class TestTortaYDetalleDeCategoria:
+    def test_la_pagina_principal_dibuja_una_torta(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 3000 nafta #auto"})
+            cliente().post("/agregar", data={"texto": "gasto: 1000 pan #comida"})
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            # auto (azul, 75%) y comida (naranja, 25%) en una sola torta
+            assert (
+                "conic-gradient(#2a78d6 0.00% 75.00%, #eb6834 75.00% 100.00%)" in html
+            )
+
+    def test_la_torta_suma_cien_aunque_los_porcentajes_redondeen_mal(self):
+        from atlas.web import _gradiente_torta
+
+        items = [
+            {"total": 1, "color": "#a"},
+            {"total": 1, "color": "#b"},
+            {"total": 1, "color": "#c"},
+        ]
+
+        assert _gradiente_torta(items).endswith("100.00%)")
+
+    def test_cada_categoria_de_la_leyenda_es_un_link_a_su_detalle(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 2000 pan"})
+
+            html = cliente().get("/?periodo=mes").data.decode("utf-8")
+
+            assert "/categorias/ver?tipo=gasto&amp;nombre=Sin+categor" in html
+            assert "periodo=mes" in html
+
+    def test_el_detalle_muestra_solo_los_de_esa_categoria_con_su_total(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 3000 nafta #auto"})
+            cliente().post("/agregar", data={"texto": "gasto: 1500 peaje #auto"})
+            cliente().post("/agregar", data={"texto": "gasto: 1000 pan #comida"})
+
+            html = (
+                cliente()
+                .get(
+                    "/categorias/ver", query_string={"tipo": "gasto", "nombre": "auto"}
+                )
+                .data.decode("utf-8")
+            )
+
+            assert "$4.500" in html
+            assert "2 registro(s)" in html
+            assert "peaje" in html
+            assert "$1.000" not in html  # el pan es de "comida", no de "auto"
+
+    def test_el_detalle_de_sin_categoria_permite_reasignar_y_vuelve_ahi(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 1000 pan #comida"})
+            cliente().post("/agregar", data={"texto": "gasto: 2000 empanadas"})
+            entry_id = load_entries()[1]["id"]
+
+            html = (
+                cliente()
+                .get(
+                    "/categorias/ver",
+                    query_string={"tipo": "gasto", "nombre": "Sin categoría"},
+                )
+                .data.decode("utf-8")
+            )
+            assert "empanadas" in html
+            assert 'value="comida"' in html
+
+            respuesta = cliente().post(
+                f"/categoria/{entry_id}",
+                data={
+                    "categoria_existente": "comida",
+                    "volver_tipo": "gasto",
+                    "volver_nombre": "Sin categoría",
+                    "volver_periodo": "",
+                },
+            )
+
+            assert load_entries()[1]["categoria"] == "comida"
+            assert "/categorias/ver" in respuesta.headers["Location"]
+
+            despues = cliente().get(respuesta.headers["Location"]).data.decode("utf-8")
+            assert "No queda nada sin categoría" in despues
+
+    def test_reasignar_desde_la_principal_sigue_volviendo_a_la_principal(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 2000 pan"})
+            entry_id = load_entries()[0]["id"]
+
+            respuesta = cliente().post(
+                f"/categoria/{entry_id}", data={"categoria_nueva": "comida"}
+            )
+
+            assert respuesta.headers["Location"].endswith("/")
+
+    def test_volver_tipo_invalido_no_redirige_a_cualquier_lado(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 2000 pan"})
+            entry_id = load_entries()[0]["id"]
+
+            respuesta = cliente().post(
+                f"/categoria/{entry_id}",
+                data={"categoria_nueva": "comida", "volver_tipo": "https://malo.com"},
+            )
+
+            assert respuesta.headers["Location"].endswith("/")
+
+    def test_el_detalle_de_ingresos_funciona_igual(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "ingreso: 50000 uber"})
+
+            html = (
+                cliente()
+                .get(
+                    "/categorias/ver",
+                    query_string={"tipo": "ingreso", "nombre": "Sin categoría"},
+                )
+                .data.decode("utf-8")
+            )
+
+            assert "Ingresos" in html
+            assert "uber" in html
+            assert "$50.000" in html
+
+    def test_el_detalle_de_otras_junta_las_categorias_chicas(self):
+        with archivo_temporal():
+            for indice in range(9):
+                cliente().post(
+                    "/agregar",
+                    data={"texto": f"gasto: {(indice + 1) * 1000} algo #cat{indice}"},
+                )
+
+            html = (
+                cliente()
+                .get(
+                    "/categorias/ver", query_string={"tipo": "gasto", "nombre": "Otras"}
+                )
+                .data.decode("utf-8")
+            )
+
+            # cat0 ($1.000) es la más chica: es la única que cae en "Otras"
+            assert "1 registro(s)" in html
+            assert "cat0" in html
+
+    def test_el_detalle_respeta_el_periodo(self):
+        with archivo_temporal() as ruta:
+            ruta.write_text(
+                '{"id": 1, "created_at": "2020-01-01T10:00:00", "type": "gasto", '
+                '"amount": 9000, "description": "viejo", "text": "gasto: 9000 viejo"}\n',
+                encoding="utf-8",
+            )
+            cliente().post("/agregar", data={"texto": "gasto: 2000 nuevo"})
+
+            html = (
+                cliente()
+                .get(
+                    "/categorias/ver",
+                    query_string={
+                        "tipo": "gasto",
+                        "nombre": "Sin categoría",
+                        "periodo": "mes",
+                    },
+                )
+                .data.decode("utf-8")
+            )
+
+            assert "nuevo" in html
+            assert "viejo" not in html
+
+    def test_cambiar_categoria_esta_escondido_y_no_se_aplica_con_un_toque(self):
+        # Uso real: un toque en un chip movía el registro en el acto y
+        # terminaron 8 registros en categorías equivocadas sin querer.
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 1000 pan #comida"})
+            cliente().post("/agregar", data={"texto": "gasto: 2000 empanadas"})
+
+            html = (
+                cliente()
+                .get(
+                    "/categorias/ver",
+                    query_string={"tipo": "gasto", "nombre": "Sin categoría"},
+                )
+                .data.decode("utf-8")
+            )
+
+            assert "<summary>Cambiar categoría</summary>" in html
+            assert (
+                'name="categoria_existente" value=' not in html
+            )  # sin botones directos
+            assert "Guardar" in html
+
+    def test_tipo_invalido_vuelve_a_la_principal(self):
+        with archivo_temporal():
+            respuesta = cliente().get(
+                "/categorias/ver", query_string={"tipo": "tarea", "nombre": "x"}
+            )
+
+            assert respuesta.status_code == 302
+
+
 class TestArranque:
     def test_el_servidor_no_arranca_en_modo_debug(self):
         # debug=True abre una consola que ejecuta código en esta computadora;
