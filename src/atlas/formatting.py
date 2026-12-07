@@ -67,14 +67,7 @@ HELP_TEXT = """Comandos disponibles:
   balance dia / semana / mes / total
   borrar <id>
   hecha <id>
-  backup
-
-Para anotar:
-
-  comida 7000
-  gasto: 5000 nafta #auto
-  ingreso: 30000 uber
-  tarea: comprar pan"""
+  backup"""
 
 
 def format_saved_message(entry_type: str, entry: dict) -> str:

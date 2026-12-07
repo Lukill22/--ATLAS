@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.2
+
+- `ayuda` ya no muestra la sección "Para anotar" (ejemplos de cómo escribir un gasto o una tarea): el usuario ya sabe anotar y en la ayuda confundía. Cambia igual en la web, Telegram y la terminal (comparten el texto). Los ejemplos siguen en el README.
+
 ## 0.28.1
 
 - Web: "Otra fecha" pasa a ser un ícono 📅 discreto dentro del cuadro para escribir. Al tocarlo se abre el calendario del navegador (`showPicker`); la fecha elegida se ve en el ícono ("📅 3/12"). Sin JavaScript, aparece el campo de fecha común en el mismo lugar.
