@@ -404,6 +404,15 @@ viendo y vuelve a él después de cada acción). Este pedido reemplaza, solo
 en Finanzas, el anterior de mostrar los registros plegados. 467 pruebas
 automatizadas en total.
 
+Ajustes posteriores de uso real (0.29.1 a 0.29.5): las casillas de marcar
+quedan detrás de un botón "Seleccionar"; el filtro pasa a pestañas a todo
+el ancho; las dos tortas van lado a lado y antes de "Pagos del mes"; el
+campo categoría de un fijo/deuda sugiere las existentes (un pago de
+alquiler había caído en "Casa" y la torta no lo sumaba con "alquiler");
+y Movimientos vuelve a arrancar plegado, pero como una barra con la
+cantidad, el último movimiento y un botón "Ver / Ocultar", que se abre sola
+al volver de una acción. 471 pruebas automatizadas en total.
+
 ## Funciones actuales
 
 ```text
