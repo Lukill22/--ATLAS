@@ -44,7 +44,8 @@ class TestIndex:
             html = cliente().get("/").data.decode("utf-8")
 
             assert "[gasto]" not in html
-            assert "<strong>$5.000</strong>" in html
+            # Desde Sprint 26: monto con signo en la lista de Movimientos.
+            assert '<div class="mov-monto">−$5.000</div>' in html
 
     def test_tarjeta_de_gasto_tiene_boton_para_editar_categoria(self):
         with archivo_temporal():
@@ -161,19 +162,27 @@ class TestIndex:
             assert "comprar arroz" not in panel_idea
 
     def test_los_registros_de_una_pestana_aparecen_colapsados(self):
-        # Pedido explícito: no mostrar las descripciones directamente al
-        # entrar a una pestaña, solo al desplegar "Ver registros" (y poder
-        # volver a colapsarlo).
+        # Pedido explícito (para Notas): no mostrar las descripciones
+        # directamente al entrar a una pestaña, solo al desplegar "Ver
+        # registros". En Finanzas lo reemplazó otro pedido (Sprint 26):
+        # Movimientos siempre visible.
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "nota: llamar al banco"})
+
+            html = cliente().get("/notas").data.decode("utf-8")
+
+            assert '<details class="lista-registros">' in html
+            assert "<summary>Ver registros</summary>" in html
+            assert "llamar al banco" in html
+
+    def test_en_finanzas_los_movimientos_estan_siempre_visibles(self):
         with archivo_temporal():
             cliente().post("/agregar", data={"texto": "gasto: 5000 pan"})
 
             html = cliente().get("/").data.decode("utf-8")
 
-            assert '<details class="lista-registros">' in html
-            assert "<summary>Ver registros</summary>" in html
-            # El texto sigue en el HTML (lo esconde el navegador al no
-            # tener "open", no se borra del documento).
-            assert "pan" in html
+            assert '<section class="movimientos" id="registros">' in html
+            assert "lista-registros" not in html.split('id="registros"')[1]
 
     def test_recordatorios_y_balance_diario_tienen_su_propia_pestana(self):
         # Bug real: estos dos tipos se podían crear y listar (con "listar
@@ -1005,7 +1014,7 @@ class TestPaginaNotas:
 
             assert "modulo de estudio" not in html
             assert 'class="tab-panel panel-idea"' not in html
-            assert 'class="tab-panel panel-gasto"' in html
+            assert '<div class="mov gasto">' in html
 
     def test_notas_no_muestra_balances_ni_tortas(self):
         with archivo_temporal():
@@ -1080,8 +1089,8 @@ class TestVariosALaVez:
 
             html = cliente().get("/").data.decode("utf-8")
 
-            assert f'name="ids" value="{gasto["id"]}" form="lote-gasto"' in html
-            assert 'id="lote-gasto"' in html
+            assert f'name="ids" value="{gasto["id"]}" form="lote-movimientos"' in html
+            assert 'id="lote-movimientos"' in html
 
     def test_borrar_varios_pasa_por_la_confirmacion_y_no_borra_directo(self):
         with archivo_temporal():
@@ -1218,7 +1227,7 @@ class TestBurbujaBorrar:
             html = cliente().get("/").data.decode("utf-8")
 
             assert f'data-borrar="{gasto["id"]}" data-resumen="Gasto $5.000 pan"' in html
-            assert f'href="/borrar/{gasto["id"]}?pagina=finanzas&amp;tab=gasto"' in html
+            assert f'href="/borrar/{gasto["id"]}?pagina=finanzas&amp;tab=todos"' in html
 
     def test_quitar_un_pago_tambien_usa_la_burbuja(self):
         with archivo_temporal():
@@ -1290,3 +1299,62 @@ class TestOtraFechaWeb:
                 "respuesta": "si", "fecha": ayer,
             })
             assert load_entries()[0]["created_at"].startswith(ayer)
+
+
+class TestMovimientos:
+    """Sprint 26: gastos e ingresos en una sola ventana, con filtro."""
+
+    def test_gastos_e_ingresos_juntos_ordenados_por_fecha(self):
+        with archivo_temporal():
+            hoy = date.today()
+            save_entry("ingreso", "ingreso: 30000 uber", fecha=hoy - timedelta(days=2))
+            save_entry("gasto", "gasto: 5000 pan")
+            save_entry("gasto", "gasto: 800 cafe", fecha=hoy - timedelta(days=5))
+
+            html = cliente().get("/").data.decode("utf-8").split('id="registros"')[1]
+
+            assert html.index("pan") < html.index("uber") < html.index("cafe")
+            assert '<div class="mov-monto">+$30.000</div>' in html
+
+    def test_filtro_solo_gastos(self):
+        with archivo_temporal():
+            save_entry("ingreso", "ingreso: 30000 uber")
+            save_entry("gasto", "gasto: 5000 pan")
+
+            html = cliente().get("/?tab=gasto").data.decode("utf-8").split('id="registros"')[1]
+
+            assert "pan" in html and "uber" not in html
+            assert 'class="activo gasto">Gastos <span class="cuenta">1</span>' in html
+
+    def test_cuentas_del_filtro(self):
+        with archivo_temporal():
+            save_entry("ingreso", "ingreso: 30000 uber")
+            save_entry("gasto", "gasto: 5000 pan")
+            save_entry("gasto", "gasto: 100 chicle")
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert 'Todos <span class="cuenta">3</span>' in html
+            assert 'Gastos <span class="cuenta">2</span>' in html
+            assert 'Ingresos <span class="cuenta">1</span>' in html
+
+    def test_despues_de_cambiar_categoria_vuelve_al_mismo_filtro(self):
+        with archivo_temporal():
+            gasto = save_entry("gasto", "gasto: 5000 pan")
+
+            respuesta = cliente().post(
+                f"/categoria/{gasto['id']}",
+                data={"categoria_nueva": "comida", "pagina": "finanzas", "tab": "todos"},
+            )
+
+            assert respuesta.headers["Location"].endswith("/?tab=todos#registros")
+
+    def test_fecha_legible(self):
+        with archivo_temporal():
+            save_entry("gasto", "gasto: 5000 pan")
+            save_entry("gasto", "gasto: 800 cafe", fecha=date.today() - timedelta(days=1))
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert '<div class="mov-meta">Hoy · #' in html
+            assert '<div class="mov-meta">Ayer · #' in html

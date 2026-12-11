@@ -23,7 +23,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from datetime import date  # noqa: E402
+from datetime import date, datetime, timedelta  # noqa: E402
 
 from flask import (
     Flask,
@@ -232,6 +232,38 @@ _MAX_POR_SECCION = {"finanzas": 10, "notas": 30}
 
 _TIPOS_DE_NOTAS = {tipo for tipo, _ in _SECCIONES_POR_PAGINA["notas"]}
 
+# Finanzas muestra gastos e ingresos juntos en una sola lista
+# ("Movimientos"), con un filtro Todos / Gastos / Ingresos en vez de una
+# pestaña por tipo (pedido de uso real: tener que elegir pestaña y
+# desplegar "Ver registros" cada vez era incómodo).
+_FILTROS_MOVIMIENTOS = ("todos", "gasto", "ingreso")
+_MAX_MOVIMIENTOS = 30
+
+_MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun",
+                 "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def _fecha_corta(created_at: str | None) -> str:
+    """"Hoy", "Ayer", "6 dic" (o "6 dic 2025" si es de otro año), en
+    vez de la fecha cruda "2026-12-06T19:07:51"."""
+
+    try:
+        dia = datetime.fromisoformat(str(created_at)).date()
+    except ValueError:
+        return "Fecha desconocida"
+
+    hoy = date.today()
+
+    if dia == hoy:
+        return "Hoy"
+
+    if dia == hoy - timedelta(days=1):
+        return "Ayer"
+
+    texto = f"{dia.day} {_MESES_CORTOS[dia.month - 1]}"
+
+    return texto if dia.year == hoy.year else f"{texto} {dia.year}"
+
 
 def _pagina_actual() -> str:
     """Desde qué página se mandó un formulario ("finanzas" o "notas"), para
@@ -307,15 +339,35 @@ def _render_index(
         entry["categoria_texto"] = texto
         entry["categorias_existentes"] = categorias_existentes[entry["type"]]
 
-    secciones = []
-
-    maximo = _MAX_POR_SECCION[pagina]
-
     # ?tab=gasto (después de borrar o cambiar algo) deja elegida esa
     # pestaña y con la lista abierta, para seguir donde se estaba.
     tab_pedida = request.args.get("tab", "")
     tipos_de_la_pagina = [tipo for tipo, _ in _SECCIONES_POR_PAGINA[pagina]]
     tab_activa = tab_pedida if tab_pedida in tipos_de_la_pagina else tipos_de_la_pagina[0]
+
+    # Finanzas: gastos e ingresos en una sola lista, del más nuevo al más
+    # viejo según su fecha (un gasto cargado con "otra fecha" queda en su
+    # lugar, no arriba de todo).
+    filtro = tab_pedida if tab_pedida in _FILTROS_MOVIMIENTOS else "todos"
+    de_plata = [e for e in entries if e.get("type") in ("gasto", "ingreso")]
+    conteo_movimientos = {
+        "todos": len(de_plata),
+        "gasto": sum(1 for e in de_plata if e["type"] == "gasto"),
+        "ingreso": sum(1 for e in de_plata if e["type"] == "ingreso"),
+    }
+    movimientos = sorted(
+        (e for e in de_plata if filtro == "todos" or e["type"] == filtro),
+        key=lambda e: str(e.get("created_at", "")),
+        reverse=True,
+    )[:_MAX_MOVIMIENTOS]
+
+    for entry in movimientos:
+        entry["fecha_corta"] = _fecha_corta(entry.get("created_at"))
+
+    secciones = []
+
+    maximo = _MAX_POR_SECCION[pagina]
+
 
     for tipo, etiqueta in _SECCIONES_POR_PAGINA[pagina]:
         de_este_tipo = [entry for entry in entries if entry.get("type") == tipo]
@@ -335,6 +387,12 @@ def _render_index(
         secciones=secciones,
         tab_activa=tab_activa,
         lista_abierta=tab_pedida in tipos_de_la_pagina,
+        movimientos=movimientos,
+        filtro=filtro,
+        conteo_movimientos=conteo_movimientos,
+        categorias_existentes_todas=sorted(
+            set(categorias_existentes["gasto"]) | set(categorias_existentes["ingreso"])
+        ),
         periodo=periodo,
         pendiente=pendiente,
         respuesta=respuesta,
@@ -522,6 +580,9 @@ def _url_volver(datos, entry: dict | None = None) -> str:
         pagina = "notas" if tab in _TIPOS_DE_NOTAS else "finanzas"
 
     tipos_de_la_pagina = {tipo for tipo, _ in _SECCIONES_POR_PAGINA[pagina]}
+
+    if pagina == "finanzas":
+        tipos_de_la_pagina |= set(_FILTROS_MOVIMIENTOS)
 
     if tab not in tipos_de_la_pagina:
         tab = None

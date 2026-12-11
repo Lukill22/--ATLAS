@@ -394,6 +394,16 @@ guardados antes de que existieran los ids. Se les asignó id
 registrar con números reales desde diciembre. 452 pruebas automatizadas
 en total.
 
+### Sprint 26: Movimientos en una sola ventana — terminado
+
+Uso real: en Finanzas había que elegir la pestaña Gastos o Ingresos y
+desplegar "Ver registros" cada vez. Ahora es una sola lista siempre
+visible ("Movimientos"), ordenada por fecha, con un filtro Todos /
+Gastos / Ingresos hecho con links (el servidor sabe qué filtro se está
+viendo y vuelve a él después de cada acción). Este pedido reemplaza, solo
+en Finanzas, el anterior de mostrar los registros plegados. 467 pruebas
+automatizadas en total.
+
 ## Funciones actuales
 
 ```text

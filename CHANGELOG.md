@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.29.0
+
+- Web, Finanzas: las pestañas "Gastos / Ingresos" + "Ver registros" se reemplazan por una sola ventana **Movimientos**, siempre visible, con gastos e ingresos juntos ordenados por fecha (un gasto cargado con otra fecha queda en su lugar) y un filtro **Todos · Gastos · Ingresos** con la cantidad de cada uno. Pedido de uso real: había que elegir pestaña y desplegar cada vez.
+- Rediseño de cada fila: descripción con su categoría, fecha legible ("Hoy", "Ayer", "7 dic") y el monto a la derecha con signo y color (−rojo gasto, +verde ingreso); "Categoría · Borrar" pasan a ser links chicos en vez de botones.
+- Notas no cambia (sigue con pestañas y "Ver registros" plegado, como se había pedido).
+- Hasta 30 movimientos; si hay más, lo avisa.
+- 6 pruebas nuevas (467 en total).
+
 ## 0.28.2
 
 - `ayuda` ya no muestra la sección "Para anotar" (ejemplos de cómo escribir un gasto o una tarea): el usuario ya sabe anotar y en la ayuda confundía. Cambia igual en la web, Telegram y la terminal (comparten el texto). Los ejemplos siguen en el README.

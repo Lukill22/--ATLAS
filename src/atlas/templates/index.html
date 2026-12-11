@@ -554,6 +554,67 @@
       font-size: 0.8rem;
       cursor: pointer;
     }
+    /* Movimientos (Finanzas): una sola ventana con gastos e ingresos. */
+    .movimientos {
+      background: var(--superficie);
+      border-radius: 14px;
+      padding: 0.8rem;
+      box-shadow: var(--sombra);
+    }
+    .mov-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
+    .mov-encabezado h3 { margin: 0; font-size: 0.95rem; }
+    .mov-filtro {
+      display: flex;
+      gap: 0.2rem;
+      background: var(--superficie-2);
+      border: 1px solid var(--borde);
+      border-radius: 999px;
+      padding: 0.2rem;
+    }
+    .mov-filtro a {
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      color: var(--texto-2);
+      text-decoration: none;
+      font-size: 0.8rem;
+    }
+    .mov-filtro a .cuenta { color: var(--texto-3); font-size: 0.75rem; margin-left: 0.15rem; }
+    .mov-filtro a:hover { background: var(--hover); }
+    .mov-filtro a.activo { background: var(--marca); color: white; }
+    .mov-filtro a.activo.gasto { background: var(--accent-gasto); color: #2b0a12; }
+    .mov-filtro a.activo.ingreso { background: var(--accent-ingreso); color: #062a1e; }
+    .mov-filtro a.activo .cuenta { color: inherit; opacity: 0.8; }
+    .mov-lista { display: flex; flex-direction: column; }
+    .mov {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      padding: 0.55rem 0.2rem;
+      border-top: 1px solid var(--borde);
+    }
+    .mov:first-child { border-top: none; }
+    .mov .marcar { display: flex; padding-top: 0.15rem; cursor: pointer; }
+    .mov .marcar input { width: 1.05rem; height: 1.05rem; accent-color: var(--marca); cursor: pointer; }
+    .mov-cuerpo { flex: 1; min-width: 0; }
+    .mov-desc { font-weight: 500; overflow-wrap: anywhere; }
+    .mov-desc .pastilla { margin-left: 0.35rem; vertical-align: 1px; }
+    .mov-meta { color: var(--texto-3); font-size: 0.75rem; margin-top: 0.1rem; }
+    .mov-derecha { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; flex-shrink: 0; }
+    .mov-monto { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .mov.gasto .mov-monto { color: var(--accent-gasto); }
+    .mov.ingreso .mov-monto { color: var(--accent-ingreso); }
+    .mov-acciones { display: flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; }
+    .mov-acciones a, .mov-acciones summary {
+      color: var(--texto-3);
+      text-decoration: none;
+      cursor: pointer;
+      list-style: none;
+    }
+    .mov-acciones summary::-webkit-details-marker { display: none; }
+    .mov-acciones a:hover, .mov-acciones summary:hover { color: var(--enlace); }
+    .mov-acciones a[data-borrar]:hover { color: var(--accent-gasto); }
+    .mov-acciones .sep { color: var(--borde); }
+    .mov-mas { color: var(--texto-3); font-size: 0.75rem; margin: 0.5rem 0 0; }
     .vacio { color: var(--texto-3); font-size: 0.85rem; padding: 0.4rem 0.2rem; }
 
     @media (max-width: 420px) {
@@ -719,6 +780,85 @@
   <input type="hidden" name="periodo" value="{{ periodo or '' }}">
   {% endmacro %}
 
+  {% if pagina == "finanzas" %}
+  {# Movimientos: gastos e ingresos en una sola ventana, siempre visible,
+     con un filtro Todos / Gastos / Ingresos (links, como Hoy / Este mes:
+     así, después de borrar o cambiar algo, se vuelve al mismo filtro). #}
+  <section class="movimientos" id="registros">
+    <div class="mov-encabezado">
+      <h3>Movimientos</h3>
+      <nav class="mov-filtro">
+        {% for valor, etiqueta in [("todos", "Todos"), ("gasto", "Gastos"), ("ingreso", "Ingresos")] %}
+        <a href="{{ url_for('index', tab=valor, periodo=periodo, _anchor='registros') }}" class="{{ 'activo' if filtro == valor else '' }} {{ valor }}">{{ etiqueta }} <span class="cuenta">{{ conteo_movimientos[valor] }}</span></a>
+        {% endfor %}
+      </nav>
+    </div>
+
+    {% if movimientos %}
+    <form class="lote" id="lote-movimientos" method="post" action="{{ url_for('lote') }}">
+      {{ volver_aca(filtro) }}
+      <label class="todos" hidden><input type="checkbox" class="marcar-todos" aria-label="Marcar todos"> Todos</label>
+      <span class="lote-titulo contador">Marcados:</span>
+      <select name="categoria_existente" aria-label="Categoría para los marcados">
+        <option value="">Sin categoría</option>
+        {% for cat in (categorias_existentes_gasto if filtro == "gasto" else categorias_existentes_ingreso if filtro == "ingreso" else categorias_existentes_todas) %}
+        <option value="{{ cat }}">{{ cat }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="categoria_nueva" placeholder="o una nueva" aria-label="Categoría nueva para los marcados">
+      <button type="submit" name="accion" value="categoria">Cambiar categoría</button>
+      <button type="submit" name="accion" value="borrar" class="peligro">Borrar</button>
+    </form>
+
+    <div class="mov-lista">
+      {% for entry in movimientos %}
+      <div class="mov {{ entry.type }}">
+        {% if entry.id is not none %}
+        <label class="marcar" title="Marcar">
+          <input type="checkbox" name="ids" value="{{ entry.id }}" form="lote-movimientos" data-resumen="{{ resumen(entry) }}" aria-label="Marcar #{{ entry.id }}">
+        </label>
+        {% endif %}
+        <div class="mov-cuerpo">
+          <div class="mov-desc">
+            {% if entry.description and entry.description != "Sin descripción" %}{{ entry.description }}{% else %}{{ entry.type | capitalize }}{% endif %}
+            {% if entry.categoria %}<span class="pastilla" style="background: {{ entry.categoria_color }}; color: {{ entry.categoria_texto }};">{{ entry.categoria }}</span>{% endif %}
+          </div>
+          <div class="mov-meta">{{ entry.fecha_corta }}{% if entry.id is not none %} · #{{ entry.id }}{% endif %}</div>
+        </div>
+        <div class="mov-derecha">
+          <div class="mov-monto">{{ "−" if entry.type == "gasto" else "+" }}{{ format_money(entry.amount) }}</div>
+          {% if entry.id is not none %}
+          <div class="mov-acciones">
+            <details class="editar-categoria">
+              <summary>Categoría</summary>
+              <form method="post" action="{{ url_for('cambiar_categoria', entry_id=entry.id) }}">
+                {{ volver_aca(filtro) }}
+                <select name="categoria_existente">
+                  <option value="" {{ "selected" if not entry.categoria else "" }}>Sin categoría</option>
+                  {% for cat in entry.categorias_existentes %}
+                  <option value="{{ cat }}" {{ "selected" if cat == entry.categoria else "" }}>{{ cat }}</option>
+                  {% endfor %}
+                </select>
+                <input type="text" name="categoria_nueva" placeholder="o escribí una nueva">
+                <button type="submit">Guardar</button>
+              </form>
+            </details>
+            <span class="sep" aria-hidden="true">·</span>
+            <a href="{{ url_for('confirmar_borrado', entry_id=entry.id, pagina=pagina, tab=filtro, periodo=periodo) }}" data-borrar="{{ entry.id }}" data-resumen="{{ resumen(entry) }}">Borrar</a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if conteo_movimientos[filtro] > movimientos | length %}
+    <p class="mov-mas">Se muestran los {{ movimientos | length }} más recientes. Para ver anteriores, usá "listar" o una categoría de la torta.</p>
+    {% endif %}
+    {% else %}
+    <p class="vacio">{% if filtro == "gasto" %}No hay gastos{% elif filtro == "ingreso" %}No hay ingresos{% else %}No hay movimientos{% endif %}{% if periodo == "hoy" %} hoy{% elif periodo == "mes" %} este mes{% endif %}.</p>
+    {% endif %}
+  </section>
+  {% else %}
   <div class="tabs" id="registros">
     {% for seccion in secciones %}
     <input
@@ -820,6 +960,7 @@
     </div>
     {% endfor %}
   </div>
+  {% endif %}
   {% include "_burbuja_borrar.html" %}
   <script src="{{ url_for('static', filename='atlas.js') }}"></script>
 </body>
