@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.5
+
+- Web, Finanzas: **Movimientos arranca plegado**. Cerrado es una barra con la cantidad y el último movimiento (ej. "5 · último: farmacia −$8.000") y un botón **"Ver ⌄"** que pasa a **"Ocultar"**. Es un `<details>` sin JavaScript, con otro diseño que el "▶ Ver registros" de antes, que no gustaba. Se abre solo al elegir una pestaña o al volver de borrar o cambiar algo, para seguir donde se estaba.
+- "Seleccionar" pasa a una fila propia debajo de las pestañas.
+- 1 prueba nueva (471 en total).
+
 ## 0.29.4
 
 - Web, Finanzas: las tortas van antes que **Pagos del mes**. Orden nuevo: balances, período, tortas, pagos del mes, movimientos.

@@ -175,14 +175,23 @@ class TestIndex:
             assert "<summary>Ver registros</summary>" in html
             assert "llamar al banco" in html
 
-    def test_en_finanzas_los_movimientos_estan_siempre_visibles(self):
+    def test_en_finanzas_los_movimientos_arrancan_plegados(self):
         with archivo_temporal():
             cliente().post("/agregar", data={"texto": "gasto: 5000 pan"})
 
             html = cliente().get("/").data.decode("utf-8")
 
-            assert '<section class="movimientos" id="registros">' in html
-            assert "lista-registros" not in html.split('id="registros"')[1]
+            assert '<details class="movimientos" id="registros">' in html
+            # Cerrado igual se ve cuántos hay y el último.
+            assert "1 · último: pan" in html
+
+    def test_movimientos_se_abre_al_volver_con_una_pestana(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 5000 pan"})
+
+            html = cliente().get("/?tab=gasto").data.decode("utf-8")
+
+            assert '<details class="movimientos" id="registros" open>' in html
 
     def test_recordatorios_y_balance_diario_tienen_su_propia_pestana(self):
         # Bug real: estos dos tipos se podían crear y listar (con "listar

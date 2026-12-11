@@ -574,8 +574,48 @@
       padding: 0.8rem;
       box-shadow: var(--sombra);
     }
-    .mov-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
+    /* Encabezado plegable: toda la barra se toca para abrir/cerrar; a la
+       derecha un botón "Ver ⌄" que pasa a "Ocultar" con la flecha girada. */
+    .mov-encabezado {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.6rem;
+      cursor: pointer;
+      list-style: none;
+      border-radius: 10px;
+      margin: -0.2rem;
+      padding: 0.2rem;
+    }
+    .mov-encabezado::-webkit-details-marker { display: none; }
+    .mov-encabezado:focus-visible { outline: 2px solid var(--enlace); }
+    .mov-titulo { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
     .mov-encabezado h3 { margin: 0; font-size: 0.95rem; }
+    .mov-resumen { font-size: 0.78rem; color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mov-resumen .gasto { color: var(--accent-gasto); }
+    .mov-resumen .ingreso { color: var(--accent-ingreso); }
+    .mov-ver {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      background: var(--superficie-2);
+      border: 1px solid var(--borde);
+      color: var(--texto-2);
+      font-size: 0.8rem;
+      transition: background 0.15s;
+    }
+    .mov-encabezado:hover .mov-ver { background: var(--hover); color: var(--texto); }
+    .mov-ver .chevron { display: inline-block; line-height: 1; transform: translateY(-0.15em); transition: transform 0.2s; }
+    .mov-ver .ocultar { display: none; }
+    .movimientos[open] .mov-ver .ver { display: none; }
+    .movimientos[open] .mov-ver .ocultar { display: inline; }
+    .movimientos[open] .mov-ver .chevron { transform: translateY(0.1em) rotate(180deg); }
+    .movimientos[open] .mov-encabezado { margin-bottom: 0.5rem; }
+    .movimientos[open] .mov-resumen { display: none; }
+    .movimientos .sel-fila { display: flex; justify-content: flex-end; margin: 0.4rem 0 0.1rem; }
     /* Pestañas Todos / Gastos / Ingresos: ocupan todo el ancho, con una
        línea debajo; la activa se marca con su color (rojo o verde). */
     .mov-filtro {
@@ -833,22 +873,33 @@
   {% endmacro %}
 
   {% if pagina == "finanzas" %}
-  {# Movimientos: gastos e ingresos en una sola ventana, siempre visible,
-     con un filtro Todos / Gastos / Ingresos (links, como Hoy / Este mes:
-     así, después de borrar o cambiar algo, se vuelve al mismo filtro). #}
-  <section class="movimientos" id="registros">
+  {# Movimientos: gastos e ingresos en una sola ventana, plegada hasta
+     tocarla (un <details>, sin JavaScript). Cerrada muestra cuántos hay y
+     el último; se abre sola al volver de una pestaña o de borrar/cambiar
+     algo. Las pestañas son links para volver siempre a la misma. #}
+  <details class="movimientos" id="registros"{{ " open" if movimientos_abierto else "" }}>
+    <summary class="mov-encabezado">
+      <span class="mov-titulo">
+        <h3>Movimientos</h3>
+        <span class="mov-resumen">
+          {%- if not conteo_movimientos.todos -%}
+          Todavía no hay gastos ni ingresos.
+          {%- elif not movimientos -%}
+          {{ conteo_movimientos.todos }} en total
+          {%- else -%}
+          {{ conteo_movimientos.todos }} · último: {% set ultimo = movimientos[0] %}{% if ultimo.description and ultimo.description != "Sin descripción" %}{{ ultimo.description }}{% else %}{{ ultimo.type }}{% endif %} <span class="{{ ultimo.type }}">{{ "−" if ultimo.type == "gasto" else "+" }}{{ format_money(ultimo.amount) }}</span>
+          {%- endif -%}
+        </span>
+      </span>
+      <span class="mov-ver" aria-hidden="true"><span class="ver">Ver</span><span class="ocultar">Ocultar</span><span class="chevron">⌄</span></span>
+    </summary>
     {% if movimientos %}<input type="checkbox" class="modo-seleccion" id="sel-movimientos" aria-label="Seleccionar varios">{% endif %}
-    <div class="mov-encabezado">
-      <h3>Movimientos</h3>
-      {% if movimientos %}<label class="seleccionar" for="sel-movimientos"><span class="sel-off">Seleccionar</span><span class="sel-on">Listo</span></label>{% endif %}
-    </div>
-    {# Pestañas: siguen siendo links (no radios) para que, después de
-       borrar o cambiar algo, se vuelva a la misma pestaña. #}
     <nav class="mov-filtro" aria-label="Tipo de movimiento">
       {% for valor, etiqueta in [("todos", "Todos"), ("gasto", "Gastos"), ("ingreso", "Ingresos")] %}
       <a href="{{ url_for('index', tab=valor, periodo=periodo, _anchor='registros') }}" class="{{ 'activo' if filtro == valor else '' }} {{ valor }}"{% if filtro == valor %} aria-current="page"{% endif %}>{{ etiqueta }} <span class="cuenta">{{ conteo_movimientos[valor] }}</span></a>
       {% endfor %}
     </nav>
+    {% if movimientos %}<div class="sel-fila"><label class="seleccionar" for="sel-movimientos"><span class="sel-off">Seleccionar</span><span class="sel-on">Listo</span></label></div>{% endif %}
 
     {% if movimientos %}
     <form class="lote" id="lote-movimientos" method="post" action="{{ url_for('lote') }}">
@@ -913,7 +964,7 @@
     {% else %}
     <p class="vacio">{% if filtro == "gasto" %}No hay gastos{% elif filtro == "ingreso" %}No hay ingresos{% else %}No hay movimientos{% endif %}{% if periodo == "hoy" %} hoy{% elif periodo == "mes" %} este mes{% endif %}.</p>
     {% endif %}
-  </section>
+  </details>
   {% else %}
   <div class="tabs" id="registros">
     {% for seccion in secciones %}

@@ -387,6 +387,9 @@ def _render_index(
         secciones=secciones,
         tab_activa=tab_activa,
         lista_abierta=tab_pedida in tipos_de_la_pagina,
+        # Movimientos arranca plegado; se abre al elegir una pestaña o al
+        # volver de borrar o cambiar algo (siempre llega con ?tab=...).
+        movimientos_abierto=tab_pedida in _FILTROS_MOVIMIENTOS,
         movimientos=movimientos,
         filtro=filtro,
         conteo_movimientos=conteo_movimientos,
