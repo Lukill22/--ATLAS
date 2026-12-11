@@ -1324,7 +1324,7 @@ class TestMovimientos:
             html = cliente().get("/?tab=gasto").data.decode("utf-8").split('id="registros"')[1]
 
             assert "pan" in html and "uber" not in html
-            assert 'class="activo gasto">Gastos <span class="cuenta">1</span>' in html
+            assert 'class="activo gasto" aria-current="page">Gastos <span class="cuenta">1</span>' in html
 
     def test_cuentas_del_filtro(self):
         with archivo_temporal():

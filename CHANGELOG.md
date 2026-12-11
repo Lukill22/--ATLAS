@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.2
+
+- Web, Finanzas: el filtro **Todos · Gastos · Ingresos** de Movimientos pasa a ser pestañas a todo el ancho (línea debajo; la activa en rojo para gastos y verde para ingresos). Siguen siendo links, así que después de borrar o cambiar algo se vuelve a la misma pestaña.
+- Las dos tortas (gastos e ingresos por categoría) quedan **lado a lado**; en una pantalla angosta como la del celular vuelven a ir una debajo de la otra (CSS grid `auto-fit`).
+
 ## 0.29.1
 
 - Web: las casillas para marcar varios y la barra de marcados quedan escondidas hasta tocar **"Seleccionar"** (que pasa a decir "Listo" para volver a esconderlas). En Movimientos, Notas y la página de cada categoría. CSS puro, sin JavaScript. Pedido de uso real: las casillas a la vista molestaban.

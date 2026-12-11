@@ -362,6 +362,19 @@
       text-align: center;
       line-height: 1.15;
     }
+    /* Las dos tortas lado a lado; en una pantalla angosta (celular) no
+       entran y auto-fit las vuelve a poner una debajo de la otra. */
+    .tortas {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.8rem;
+      align-items: start;
+      margin-bottom: 1.2rem;
+    }
+    .tortas .categorias { margin-bottom: 0; min-width: 0; }
+    .tortas .torta-y-leyenda { flex-direction: column; align-items: stretch; }
+    .tortas .torta { align-self: center; }
+    .tortas .leyenda-categorias { min-width: 0; }
     .torta .centro .total { font-weight: 700; font-size: 0.85rem; }
     .torta .centro .etiqueta { font-size: 0.65rem; color: var(--texto-3); }
     .leyenda-categorias {
@@ -563,28 +576,32 @@
     }
     .mov-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
     .mov-encabezado h3 { margin: 0; font-size: 0.95rem; }
-    .mov-encabezado .mov-filtro { margin-left: auto; }
+    /* Pestañas Todos / Gastos / Ingresos: ocupan todo el ancho, con una
+       línea debajo; la activa se marca con su color (rojo o verde). */
     .mov-filtro {
       display: flex;
-      gap: 0.2rem;
-      background: var(--superficie-2);
-      border: 1px solid var(--borde);
-      border-radius: 999px;
-      padding: 0.2rem;
+      border-bottom: 1px solid var(--borde);
+      margin: 0 -0.8rem 0.2rem;
+      padding: 0 0.8rem;
     }
     .mov-filtro a {
-      padding: 0.25rem 0.7rem;
-      border-radius: 999px;
+      flex: 1;
+      text-align: center;
+      padding: 0.5rem 0.4rem;
       color: var(--texto-2);
       text-decoration: none;
-      font-size: 0.8rem;
+      font-size: 0.85rem;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      border-radius: 8px 8px 0 0;
     }
     .mov-filtro a .cuenta { color: var(--texto-3); font-size: 0.75rem; margin-left: 0.15rem; }
-    .mov-filtro a:hover { background: var(--hover); }
-    .mov-filtro a.activo { background: var(--marca); color: white; }
-    .mov-filtro a.activo.gasto { background: var(--accent-gasto); color: #2b0a12; }
-    .mov-filtro a.activo.ingreso { background: var(--accent-ingreso); color: #062a1e; }
-    .mov-filtro a.activo .cuenta { color: inherit; opacity: 0.8; }
+    .mov-filtro a:hover { background: var(--hover); color: var(--texto); }
+    .mov-filtro a.activo { color: var(--texto); font-weight: 600; border-bottom-color: var(--marca); }
+    .mov-filtro a.activo.gasto { color: var(--accent-gasto); border-bottom-color: var(--accent-gasto); }
+    .mov-filtro a.activo.ingreso { color: var(--accent-ingreso); border-bottom-color: var(--accent-ingreso); }
+    .mov-filtro a.activo .cuenta { color: inherit; opacity: 0.75; }
+    .movimientos form.lote { margin-top: 0.5rem; }
     .mov-lista { display: flex; flex-direction: column; }
     .mov {
       display: flex;
@@ -790,8 +807,10 @@
   {% endmacro %}
 
   {% if pagina == "finanzas" %}
+  <div class="tortas">
   {{ barra_categorias(categorias_gasto, "Gastos por categoría", "Todavía no hay gastos.", "gasto", categorias_existentes_gasto, torta_gasto) }}
   {{ barra_categorias(categorias_ingreso, "Ingresos por categoría", "Todavía no hay ingresos.", "ingreso", categorias_existentes_ingreso, torta_ingreso) }}
+  </div>
   {% endif %}
 
   {# Datos para volver acá (misma página, pestaña y período) después de
@@ -820,12 +839,14 @@
     <div class="mov-encabezado">
       <h3>Movimientos</h3>
       {% if movimientos %}<label class="seleccionar" for="sel-movimientos"><span class="sel-off">Seleccionar</span><span class="sel-on">Listo</span></label>{% endif %}
-      <nav class="mov-filtro">
-        {% for valor, etiqueta in [("todos", "Todos"), ("gasto", "Gastos"), ("ingreso", "Ingresos")] %}
-        <a href="{{ url_for('index', tab=valor, periodo=periodo, _anchor='registros') }}" class="{{ 'activo' if filtro == valor else '' }} {{ valor }}">{{ etiqueta }} <span class="cuenta">{{ conteo_movimientos[valor] }}</span></a>
-        {% endfor %}
-      </nav>
     </div>
+    {# Pestañas: siguen siendo links (no radios) para que, después de
+       borrar o cambiar algo, se vuelva a la misma pestaña. #}
+    <nav class="mov-filtro" aria-label="Tipo de movimiento">
+      {% for valor, etiqueta in [("todos", "Todos"), ("gasto", "Gastos"), ("ingreso", "Ingresos")] %}
+      <a href="{{ url_for('index', tab=valor, periodo=periodo, _anchor='registros') }}" class="{{ 'activo' if filtro == valor else '' }} {{ valor }}"{% if filtro == valor %} aria-current="page"{% endif %}>{{ etiqueta }} <span class="cuenta">{{ conteo_movimientos[valor] }}</span></a>
+      {% endfor %}
+    </nav>
 
     {% if movimientos %}
     <form class="lote" id="lote-movimientos" method="post" action="{{ url_for('lote') }}">
