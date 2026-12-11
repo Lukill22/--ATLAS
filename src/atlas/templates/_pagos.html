@@ -97,8 +97,14 @@
         <input type="text" name="monto" inputmode="numeric" placeholder="250000" required>
       </label>
       <label>Categoría (opcional)
-        <input type="text" name="categoria" placeholder="si no, usa el nombre">
+        <input type="text" name="categoria" placeholder="si no, usa el nombre" list="categorias-gasto">
       </label>
+      {# Sugiere las categorías que ya existen, para que un pago caiga en la
+         misma porción de la torta que los gastos de siempre (ej. "alquiler"
+         y no una nueva "Casa"). Se puede escribir otra igual. #}
+      <datalist id="categorias-gasto">
+        {% for cat in categorias_existentes_gasto %}<option value="{{ cat }}">{% endfor %}
+      </datalist>
       <p class="pagos-nota ancho">Solo para gastos fijos (en una deuda se ignoran):</p>
       <label>Día de vencimiento
         <input type="text" name="dia" inputmode="numeric" placeholder="10">

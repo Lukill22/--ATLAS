@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.3
+
+- Web, Pagos del mes: el campo **Categoría** al agregar un gasto fijo o una deuda sugiere las categorías de gasto que ya existen. Caso real: una deuda "Alquiler Noviembre" con categoría "Casa" dejaba su pago en una porción distinta de "alquiler", y en la torta no se sumaban.
+- 1 prueba nueva (469 en total).
+
 ## 0.29.2
 
 - Web, Finanzas: el filtro **Todos · Gastos · Ingresos** de Movimientos pasa a ser pestañas a todo el ancho (línea debajo; la activa en rojo para gastos y verde para ingresos). Siguen siendo links, así que después de borrar o cambiar algo se vuelve a la misma pestaña.

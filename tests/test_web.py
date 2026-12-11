@@ -913,6 +913,17 @@ class TestPagos:
             assert respuesta.status_code == 302
             assert respuesta.headers["Location"].endswith("/#pagos")
 
+    def test_categoria_sugiere_las_existentes(self):
+        """Para que el pago de una deuda de alquiler caiga en "alquiler"
+        y no en una categoría nueva que parte la torta en dos."""
+        with archivo_temporal():
+            save_entry("gasto", "gasto: 500000 #alquiler")
+
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert 'list="categorias-gasto"' in html
+            assert '<option value="alquiler">' in html.split('id="categorias-gasto"')[1]
+
     def test_notas_no_muestra_los_pagos(self):
         with archivo_temporal():
             html = cliente().get("/notas").data.decode("utf-8")
