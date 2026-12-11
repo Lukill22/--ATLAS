@@ -563,6 +563,7 @@
     }
     .mov-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
     .mov-encabezado h3 { margin: 0; font-size: 0.95rem; }
+    .mov-encabezado .mov-filtro { margin-left: auto; }
     .mov-filtro {
       display: flex;
       gap: 0.2rem;
@@ -615,6 +616,36 @@
     .mov-acciones a[data-borrar]:hover { color: var(--accent-gasto); }
     .mov-acciones .sep { color: var(--borde); }
     .mov-mas { color: var(--texto-3); font-size: 0.75rem; margin: 0.5rem 0 0; }
+    /* Modo "Seleccionar": las casillas y la barra de marcados se ven solo
+       después de tocar "Seleccionar" (pedido de uso real: a la vista
+       todo el tiempo molestaban). CSS puro: el botón es el <label> de una
+       casilla invisible (.modo-seleccion) que va antes de la barra y la
+       lista. */
+    .modo-seleccion { position: absolute; opacity: 0; pointer-events: none; }
+    .modo-seleccion ~ form.lote, .modo-seleccion ~ * .marcar { display: none; }
+    .modo-seleccion:checked ~ form.lote { display: flex; }
+    .modo-seleccion:checked ~ * .marcar { display: flex; }
+    label.seleccionar {
+      display: inline-block;
+      font-size: 0.8rem;
+      color: var(--enlace);
+      cursor: pointer;
+      padding: 0.2rem 0.6rem;
+      border: 1px solid var(--borde);
+      border-radius: 999px;
+      user-select: none;
+    }
+    label.seleccionar:hover { background: var(--hover); }
+    label.seleccionar .sel-on { display: none; }
+    .modo-seleccion:checked ~ label.seleccionar .sel-off,
+    .modo-seleccion:checked ~ * label.seleccionar .sel-off { display: none; }
+    .modo-seleccion:checked ~ label.seleccionar .sel-on,
+    .modo-seleccion:checked ~ * label.seleccionar .sel-on { display: inline; }
+    .modo-seleccion:checked ~ label.seleccionar,
+    .modo-seleccion:checked ~ * label.seleccionar { background: var(--marca); border-color: var(--marca); color: white; }
+    .modo-seleccion:focus-visible ~ label.seleccionar,
+    .modo-seleccion:focus-visible ~ * label.seleccionar { outline: 2px solid var(--enlace); }
+    .sel-fila { margin-bottom: 0.5rem; }
     .vacio { color: var(--texto-3); font-size: 0.85rem; padding: 0.4rem 0.2rem; }
 
     @media (max-width: 420px) {
@@ -785,8 +816,10 @@
      con un filtro Todos / Gastos / Ingresos (links, como Hoy / Este mes:
      así, después de borrar o cambiar algo, se vuelve al mismo filtro). #}
   <section class="movimientos" id="registros">
+    {% if movimientos %}<input type="checkbox" class="modo-seleccion" id="sel-movimientos" aria-label="Seleccionar varios">{% endif %}
     <div class="mov-encabezado">
       <h3>Movimientos</h3>
+      {% if movimientos %}<label class="seleccionar" for="sel-movimientos"><span class="sel-off">Seleccionar</span><span class="sel-on">Listo</span></label>{% endif %}
       <nav class="mov-filtro">
         {% for valor, etiqueta in [("todos", "Todos"), ("gasto", "Gastos"), ("ingreso", "Ingresos")] %}
         <a href="{{ url_for('index', tab=valor, periodo=periodo, _anchor='registros') }}" class="{{ 'activo' if filtro == valor else '' }} {{ valor }}">{{ etiqueta }} <span class="cuenta">{{ conteo_movimientos[valor] }}</span></a>
@@ -878,6 +911,8 @@
       {% if seccion.entries %}
       <details class="lista-registros"{{ " open" if lista_abierta and seccion.tipo == tab_activa else "" }}>
         <summary>Ver registros</summary>
+        <input type="checkbox" class="modo-seleccion" id="sel-{{ seccion.tipo }}" aria-label="Seleccionar varios">
+        <div class="sel-fila"><label class="seleccionar" for="sel-{{ seccion.tipo }}"><span class="sel-off">Seleccionar</span><span class="sel-on">Listo</span></label></div>
         {# Acciones sobre los marcados. Las casillas de cada tarjeta se
            unen a este formulario con form="lote-..." (un formulario no
            puede ir dentro de otro, y cada tarjeta ya tiene los suyos).

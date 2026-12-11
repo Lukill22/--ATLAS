@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.1
+
+- Web: las casillas para marcar varios y la barra de marcados quedan escondidas hasta tocar **"Seleccionar"** (que pasa a decir "Listo" para volver a esconderlas). En Movimientos, Notas y la página de cada categoría. CSS puro, sin JavaScript. Pedido de uso real: las casillas a la vista molestaban.
+- 1 prueba nueva (468 en total).
+
 ## 0.29.0
 
 - Web, Finanzas: las pestañas "Gastos / Ingresos" + "Ver registros" se reemplazan por una sola ventana **Movimientos**, siempre visible, con gastos e ingresos juntos ordenados por fecha (un gasto cargado con otra fecha queda en su lugar) y un filtro **Todos · Gastos · Ingresos** con la cantidad de cada uno. Pedido de uso real: había que elegir pestaña y desplegar cada vez.

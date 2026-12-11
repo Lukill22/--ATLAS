@@ -1358,3 +1358,15 @@ class TestMovimientos:
 
             assert '<div class="mov-meta">Hoy · #' in html
             assert '<div class="mov-meta">Ayer · #' in html
+
+    def test_las_casillas_estan_detras_de_seleccionar(self):
+        # Pedido de uso real: las casillas a la vista molestaban. El
+        # interruptor tiene que ir antes que la barra y la lista (el CSS
+        # usa "~", que solo mira hermanos posteriores).
+        with archivo_temporal():
+            save_entry("gasto", "gasto: 5000 pan")
+
+            html = cliente().get("/").data.decode("utf-8").split('id="registros"')[1]
+
+            assert '<label class="seleccionar" for="sel-movimientos">' in html
+            assert html.index('id="sel-movimientos"') < html.index('id="lote-movimientos"') < html.index('class="mov-lista"')

@@ -135,6 +135,36 @@
       font-size: 0.8rem;
       cursor: pointer;
     }
+    /* Modo "Seleccionar": las casillas y la barra de marcados se ven solo
+       después de tocar "Seleccionar" (pedido de uso real: a la vista
+       todo el tiempo molestaban). CSS puro: el botón es el <label> de una
+       casilla invisible (.modo-seleccion) que va antes de la barra y la
+       lista. */
+    .modo-seleccion { position: absolute; opacity: 0; pointer-events: none; }
+    .modo-seleccion ~ form.lote, .modo-seleccion ~ * .marcar { display: none; }
+    .modo-seleccion:checked ~ form.lote { display: flex; }
+    .modo-seleccion:checked ~ * .marcar { display: flex; }
+    label.seleccionar {
+      display: inline-block;
+      font-size: 0.8rem;
+      color: var(--enlace);
+      cursor: pointer;
+      padding: 0.2rem 0.6rem;
+      border: 1px solid var(--borde);
+      border-radius: 999px;
+      user-select: none;
+    }
+    label.seleccionar:hover { background: var(--hover); }
+    label.seleccionar .sel-on { display: none; }
+    .modo-seleccion:checked ~ label.seleccionar .sel-off,
+    .modo-seleccion:checked ~ * label.seleccionar .sel-off { display: none; }
+    .modo-seleccion:checked ~ label.seleccionar .sel-on,
+    .modo-seleccion:checked ~ * label.seleccionar .sel-on { display: inline; }
+    .modo-seleccion:checked ~ label.seleccionar,
+    .modo-seleccion:checked ~ * label.seleccionar { background: var(--marca); border-color: var(--marca); color: white; }
+    .modo-seleccion:focus-visible ~ label.seleccionar,
+    .modo-seleccion:focus-visible ~ * label.seleccionar { outline: 2px solid var(--enlace); }
+    .sel-fila { margin-bottom: 0.5rem; }
     .vacio { color: var(--texto-3); font-size: 0.9rem; padding: 0.4rem 0.2rem; }
   </style>
 </head>
@@ -161,6 +191,8 @@
   {# Marcar varios y pasarlos juntos a otra categoría (o borrarlos). Las
      casillas se unen a este formulario con form="lote". Borrar va último:
      Enter en el campo de texto usa el primer botón. #}
+  <input type="checkbox" class="modo-seleccion" id="sel-categoria" aria-label="Seleccionar varios">
+  <div class="sel-fila"><label class="seleccionar" for="sel-categoria"><span class="sel-off">Seleccionar</span><span class="sel-on">Listo</span></label></div>
   <form class="lote" id="lote" method="post" action="{{ url_for('lote') }}">
     <input type="hidden" name="volver_tipo" value="{{ tipo }}">
     <input type="hidden" name="volver_nombre" value="{{ nombre }}">
