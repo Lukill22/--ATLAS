@@ -744,8 +744,6 @@
       <div class="valor {{ 'negativo' if balance_total.balance < 0 else '' }}">{{ format_money(balance_total.balance) }}</div>
     </div>
   </div>
-
-  {% include "_pagos.html" %}
   {% endif %}
 
   {% set esta_pagina = "notas" if pagina == "notas" else "index" %}
@@ -811,6 +809,10 @@
   {{ barra_categorias(categorias_gasto, "Gastos por categoría", "Todavía no hay gastos.", "gasto", categorias_existentes_gasto, torta_gasto) }}
   {{ barra_categorias(categorias_ingreso, "Ingresos por categoría", "Todavía no hay ingresos.", "ingreso", categorias_existentes_ingreso, torta_ingreso) }}
   </div>
+
+  {# Pagos del mes después de las tortas (pedido del usuario: primero ver
+     en qué se fue la plata, después lo que falta pagar). #}
+  {% include "_pagos.html" %}
   {% endif %}
 
   {# Datos para volver acá (misma página, pestaña y período) después de

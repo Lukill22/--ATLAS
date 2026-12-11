@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.4
+
+- Web, Finanzas: las tortas van antes que **Pagos del mes**. Orden nuevo: balances, período, tortas, pagos del mes, movimientos.
+- 1 prueba nueva (470 en total).
+
 ## 0.29.3
 
 - Web, Pagos del mes: el campo **Categoría** al agregar un gasto fijo o una deuda sugiere las categorías de gasto que ya existen. Caso real: una deuda "Alquiler Noviembre" con categoría "Casa" dejaba su pago en una porción distinta de "alquiler", y en la torta no se sumaban.

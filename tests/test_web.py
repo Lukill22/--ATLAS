@@ -924,6 +924,12 @@ class TestPagos:
             assert 'list="categorias-gasto"' in html
             assert '<option value="alquiler">' in html.split('id="categorias-gasto"')[1]
 
+    def test_las_tortas_van_antes_que_los_pagos(self):
+        with archivo_temporal():
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert html.index('<div class="tortas">') < html.index('id="pagos"') < html.index('id="registros"')
+
     def test_notas_no_muestra_los_pagos(self):
         with archivo_temporal():
             html = cliente().get("/notas").data.decode("utf-8")
