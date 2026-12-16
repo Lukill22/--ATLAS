@@ -413,6 +413,14 @@ y Movimientos vuelve a arrancar plegado, pero como una barra con la
 cantidad, el último movimiento y un botón "Ver / Ocultar", que se abre sola
 al volver de una acción. 471 pruebas automatizadas en total.
 
+### Sprint 27: Finanzas en tres columnas — implementado, en prueba de uso
+
+En la compu sobraba espacio a los costados y los números ocupaban la parte
+de arriba. Ahora: balances | tortas y pagos | Movimientos (siempre abierto).
+En el celular sigue la columna única con Movimientos plegado. Si resulta
+cargado, lo primero a revertir es la columna de balances. 472 pruebas
+automatizadas en total.
+
 ## Funciones actuales
 
 ```text

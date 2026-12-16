@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.0
+
+- Web, Finanzas: en la compu la página pasa a **tres columnas**: los balances a la izquierda (con "Este mes" destacado), las tortas y los pagos en el centro, y **Movimientos a la derecha**, siempre abierto y con scroll propio. Entre 900 y 1100px de ancho los balances quedan arriba y Movimientos al costado. En el celular no cambia nada: una columna, con Movimientos plegado.
+- CSS puro (grid y `::details-content`); un navegador que no lo soporte conserva el botón "Ver".
+- 1 prueba nueva (472 en total).
+
 ## 0.29.5
 
 - Web, Finanzas: **Movimientos arranca plegado**. Cerrado es una barra con la cantidad y el último movimiento (ej. "5 · último: farmacia −$8.000") y un botón **"Ver ⌄"** que pasa a **"Ocultar"**. Es un `<details>` sin JavaScript, con otro diseño que el "▶ Ver registros" de antes, que no gustaba. Se abre solo al elegir una pestaña o al volver de borrar o cambiar algo, para seguir donde se estaba.

@@ -185,6 +185,23 @@ class TestIndex:
             # Cerrado igual se ve cuántos hay y el último.
             assert "1 · último: pan" in html
 
+    def test_el_tablero_es_solo_de_finanzas(self):
+        with archivo_temporal():
+            finanzas = cliente().get("/").data.decode("utf-8")
+            notas = cliente().get("/notas").data.decode("utf-8")
+
+            # Orden del celular: números, centro (tortas y pagos), movimientos.
+            assert (
+                finanzas.index('<div class="tablero">')
+                < finanzas.index('<div class="resumen">')
+                < finanzas.index('<div class="tablero-centro">')
+                < finanzas.index('id="pagos"')
+                < finanzas.index('<details class="movimientos"')
+            )
+            assert '<div class="tablero">' not in notas
+            for html in (finanzas, notas):
+                assert html.count("<div") == html.count("</div>")
+
     def test_movimientos_se_abre_al_volver_con_una_pestana(self):
         with archivo_temporal():
             cliente().post("/agregar", data={"texto": "gasto: 5000 pan"})

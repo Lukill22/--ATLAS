@@ -705,12 +705,62 @@
     .sel-fila { margin-bottom: 0.5rem; }
     .vacio { color: var(--texto-3); font-size: 0.85rem; padding: 0.4rem 0.2rem; }
 
+    /* Finanzas en la compu: Movimientos al costado derecho, y con más
+       ancho también los números al izquierdo. Debajo de 900px no aplica
+       nada de esto y queda la columna única de siempre. */
+    @media (min-width: 900px) {
+      body.finanzas { max-width: 1240px; }
+      .finanzas .menu, .finanzas .capturar, .finanzas .flash,
+      .finanzas .pregunta, .finanzas .respuesta {
+        max-width: 720px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+      .tablero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 1rem;
+        align-items: start;
+      }
+      .tablero .resumen { grid-column: 1 / -1; margin-bottom: 0; }
+      .tablero-centro { min-width: 0; }
+      /* Al volver de una acción (#registros) la página no baja: la lista
+         ya está a la vista al costado. */
+      .tablero .movimientos { min-width: 0; scroll-margin-top: 100vh; }
+      .tablero .mov-lista {
+        max-height: max(20rem, calc(100vh - 22rem));
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--borde) transparent;
+      }
+      /* Lugar para el cuadro "Categoría": con pocos registros (o en el
+         último) la lista con scroll lo cortaría. */
+      .tablero .mov-lista:has(.editar-categoria[open]) { padding-bottom: 7.5rem; }
+
+      /* Siempre abierto, aunque el <details> arranque plegado (eso queda
+         para el celular). Un navegador sin ::details-content ignora este
+         bloque y conserva el botón "Ver". */
+      @supports selector(::details-content) {
+        .tablero .movimientos::details-content { content-visibility: visible; block-size: auto; }
+        .tablero .mov-encabezado { pointer-events: none; margin-bottom: 0.5rem; }
+        .tablero .mov-ver, .tablero .mov-resumen { display: none; }
+      }
+    }
+    @media (min-width: 1100px) {
+      .tablero { grid-template-columns: 170px minmax(0, 1fr) 340px; }
+      .tablero .resumen { grid-column: auto; flex-direction: column; flex-wrap: nowrap; }
+      .tablero .resumen .chip { flex: none; }
+      .tablero .resumen .principal { order: -1; padding: 0.9rem 0.8rem; }
+      .tablero .resumen .principal .valor { font-size: 1.35rem; }
+      .tablero .resumen .chip:not(.principal) .valor { font-size: 1rem; }
+    }
+
     @media (max-width: 420px) {
       body { margin: 0.75rem auto; padding: 0 0.6rem 1.5rem; }
     }
   </style>
 </head>
-<body>
+<body class="{{ pagina }}">
   <div class="marca">
     <span class="logo">A</span>
     <div>
@@ -766,6 +816,9 @@
   {% endif %}
 
   {% if pagina == "finanzas" %}
+  {# Tablero: en la compu, números | tortas y pagos | movimientos. En el
+     celular es una sola columna, en este mismo orden. #}
+  <div class="tablero">
   <div class="resumen">
     <div class="chip">
       <div class="etiqueta">Hoy</div>
@@ -775,7 +828,7 @@
       <div class="etiqueta">Esta semana</div>
       <div class="valor {{ 'negativo' if balance_semana.balance < 0 else '' }}">{{ format_money(balance_semana.balance) }}</div>
     </div>
-    <div class="chip">
+    <div class="chip principal">
       <div class="etiqueta">Este mes</div>
       <div class="valor {{ 'negativo' if balance_mes.balance < 0 else '' }}">{{ format_money(balance_mes.balance) }}</div>
     </div>
@@ -784,6 +837,7 @@
       <div class="valor {{ 'negativo' if balance_total.balance < 0 else '' }}">{{ format_money(balance_total.balance) }}</div>
     </div>
   </div>
+  <div class="tablero-centro">
   {% endif %}
 
   {% set esta_pagina = "notas" if pagina == "notas" else "index" %}
@@ -853,6 +907,7 @@
   {# Pagos del mes después de las tortas (pedido del usuario: primero ver
      en qué se fue la plata, después lo que falta pagar). #}
   {% include "_pagos.html" %}
+  </div>
   {% endif %}
 
   {# Datos para volver acá (misma página, pestaña y período) después de
@@ -965,6 +1020,7 @@
     <p class="vacio">{% if filtro == "gasto" %}No hay gastos{% elif filtro == "ingreso" %}No hay ingresos{% else %}No hay movimientos{% endif %}{% if periodo == "hoy" %} hoy{% elif periodo == "mes" %} este mes{% endif %}.</p>
     {% endif %}
   </details>
+  </div>
   {% else %}
   <div class="tabs" id="registros">
     {% for seccion in secciones %}
