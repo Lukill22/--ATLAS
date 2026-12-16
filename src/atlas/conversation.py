@@ -12,6 +12,7 @@ qué chat avisar los recordatorios. Eso lo describe un `Channel`.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from atlas.main import (
@@ -56,25 +57,36 @@ class Channel:
 
 # Preguntas pendientes por chat. Viven en memoria mientras el bot corre,
 # igual que pending_typo en el loop de la terminal. Los ids de Telegram son
-# números y los de WhatsApp textos, así que no se pisan entre sí.
-_pending_typo_by_chat: dict[Any, tuple[str, str]] = {}
+# números y los de WhatsApp textos, así que no se pisan entre sí. Lo último
+# de cada pregunta es cuándo se mandó el mensaje original (None = ahora):
+# el registro lleva esa fecha, no la de la respuesta.
+_pending_typo_by_chat: dict[Any, tuple[str, str, datetime | None]] = {}
 
 # Montos sin prefijo con palabras que Atlas todavía no conoce ("tarjeta
 # 57000"): se pregunta una vez si es gasto, ingreso o nota, y desde ahí
 # infer_amount_type ya lo reconoce solo.
-_pending_amount_by_chat: dict[Any, str] = {}
+_pending_amount_by_chat: dict[Any, tuple[str, datetime | None]] = {}
 
 _AMOUNT_TYPE_ANSWERS = {"gasto": "gasto", "ingreso": "ingreso", "nota": "nota"}
 
 
 def _guardar_y_avisar(
-    channel: Channel, chat_id: Any, entry_type: str, texto: str
+    channel: Channel,
+    chat_id: Any,
+    entry_type: str,
+    texto: str,
+    momento: datetime | None = None,
 ) -> None:
     try:
         # chat_id siempre se guarda, aunque solo lo usen "recordatorio" y
         # "balance_diario": son los únicos tipos que necesitan saber a
         # quién avisarle después.
-        entry = save_entry(entry_type, texto, chat_id=channel.alert_chat_id(chat_id))
+        entry = save_entry(
+            entry_type,
+            texto,
+            chat_id=channel.alert_chat_id(chat_id),
+            momento=momento,
+        )
 
         if entry_type == "balance_diario":
             mensaje = (
@@ -82,6 +94,11 @@ def _guardar_y_avisar(
             )
         else:
             mensaje = format_saved_message(entry_type, entry)
+
+            # Mensaje de otro día (la compu estaba apagada): se avisa con
+            # qué fecha quedó.
+            if momento is not None and momento.date() < datetime.now().date():
+                mensaje = f"{mensaje} Con fecha {momento:%d/%m}, cuando lo mandaste."
 
         if entry_type in _ALERT_TYPES and channel.alert_note:
             mensaje = f"{mensaje} {channel.alert_note}"
@@ -92,13 +109,19 @@ def _guardar_y_avisar(
         channel.send(chat_id, str(error))
 
 
-def _guardar_como(channel: Channel, chat_id: Any, tipo: str, texto: str) -> None:
+def _guardar_como(
+    channel: Channel,
+    chat_id: Any,
+    tipo: str,
+    texto: str,
+    momento: datetime | None = None,
+) -> None:
     """Guarda un texto sin prefijo como gasto, ingreso o nota."""
 
     if tipo == "nota":
-        _guardar_y_avisar(channel, chat_id, "nota", texto)
+        _guardar_y_avisar(channel, chat_id, "nota", texto, momento)
     else:
-        _guardar_y_avisar(channel, chat_id, tipo, f"{tipo}: {texto}")
+        _guardar_y_avisar(channel, chat_id, tipo, f"{tipo}: {texto}", momento)
 
 
 def _preguntar_borrado(channel: Channel, chat_id: Any, entry_id: int) -> None:
@@ -115,9 +138,13 @@ def _preguntar_borrado(channel: Channel, chat_id: Any, entry_id: int) -> None:
     )
 
 
-def process_text(channel: Channel, chat_id: Any, texto: str) -> None:
+def process_text(
+    channel: Channel, chat_id: Any, texto: str, momento: datetime | None = None
+) -> None:
     """Procesa un mensaje de texto: resuelve una confirmación pendiente,
     ejecuta un comando, o lo trata como una captura nueva.
+
+    momento: cuándo se mandó el mensaje (None = ahora).
     """
 
     texto = texto.strip()
@@ -137,14 +164,16 @@ def process_text(channel: Channel, chat_id: Any, texto: str) -> None:
         return
 
     if chat_id in _pending_typo_by_chat:
-        original, corregido = _pending_typo_by_chat.pop(chat_id)
+        original, corregido, enviado = _pending_typo_by_chat.pop(chat_id)
 
         if texto.lower() in {"si", "sí", "s"}:
-            _guardar_y_avisar(channel, chat_id, detect_entry_type(corregido), corregido)
+            _guardar_y_avisar(
+                channel, chat_id, detect_entry_type(corregido), corregido, enviado
+            )
             return
 
         if texto.lower() in {"no", "n"}:
-            _guardar_y_avisar(channel, chat_id, "nota", original)
+            _guardar_y_avisar(channel, chat_id, "nota", original, enviado)
             return
 
         # Cualquier otra cosa es un mensaje nuevo, no una respuesta. Antes
@@ -153,11 +182,11 @@ def process_text(channel: Channel, chat_id: Any, texto: str) -> None:
         channel.send(chat_id, f'No guardé "{original}" (quedó sin respuesta).')
 
     if chat_id in _pending_amount_by_chat:
-        original = _pending_amount_by_chat.pop(chat_id)
+        original, enviado = _pending_amount_by_chat.pop(chat_id)
         tipo = _AMOUNT_TYPE_ANSWERS.get(texto.lower())
 
         if tipo is not None:
-            _guardar_como(channel, chat_id, tipo, original)
+            _guardar_como(channel, chat_id, tipo, original, enviado)
             return
 
         # Igual que con la pregunta de arriba: es un mensaje nuevo.
@@ -180,7 +209,7 @@ def process_text(channel: Channel, chat_id: Any, texto: str) -> None:
 
         if formato_sugerido is not None:
             corregido = build_corrected_text(texto, formato_sugerido)
-            _pending_typo_by_chat[chat_id] = (texto, corregido)
+            _pending_typo_by_chat[chat_id] = (texto, corregido, momento)
             channel.send(
                 chat_id,
                 f'¿Quisiste escribir "{corregido}"?',
@@ -191,11 +220,11 @@ def process_text(channel: Channel, chat_id: Any, texto: str) -> None:
         tipo_inferido = infer_amount_type(texto)
 
         if tipo_inferido is not None:
-            _guardar_como(channel, chat_id, tipo_inferido, texto)
+            _guardar_como(channel, chat_id, tipo_inferido, texto, momento)
             return
 
         if parse_untyped_amount(texto) is not None:
-            _pending_amount_by_chat[chat_id] = texto
+            _pending_amount_by_chat[chat_id] = (texto, momento)
             channel.send(
                 chat_id,
                 f'¿"{texto}" es un gasto o un ingreso?',
@@ -207,7 +236,7 @@ def process_text(channel: Channel, chat_id: Any, texto: str) -> None:
             )
             return
 
-    _guardar_y_avisar(channel, chat_id, entry_type, texto)
+    _guardar_y_avisar(channel, chat_id, entry_type, texto, momento)
 
 
 def process_button(channel: Channel, chat_id: Any, data: str) -> None:
@@ -227,18 +256,20 @@ def process_button(channel: Channel, chat_id: Any, data: str) -> None:
         return
 
     if data.startswith("tipo_"):
-        texto = _pending_amount_by_chat.pop(chat_id)
-        _guardar_como(channel, chat_id, data.removeprefix("tipo_"), texto)
+        texto, enviado = _pending_amount_by_chat.pop(chat_id)
+        _guardar_como(channel, chat_id, data.removeprefix("tipo_"), texto, enviado)
         return
 
     if data == "typo_si":
-        _original, corregido = _pending_typo_by_chat.pop(chat_id)
-        _guardar_y_avisar(channel, chat_id, detect_entry_type(corregido), corregido)
+        _original, corregido, enviado = _pending_typo_by_chat.pop(chat_id)
+        _guardar_y_avisar(
+            channel, chat_id, detect_entry_type(corregido), corregido, enviado
+        )
         return
 
     if data == "typo_no":
-        original, _corregido = _pending_typo_by_chat.pop(chat_id)
-        _guardar_y_avisar(channel, chat_id, "nota", original)
+        original, _corregido, enviado = _pending_typo_by_chat.pop(chat_id)
+        _guardar_y_avisar(channel, chat_id, "nota", original, enviado)
         return
 
     if data.startswith("borrar_si:"):

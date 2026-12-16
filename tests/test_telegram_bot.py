@@ -10,7 +10,7 @@ import io
 import os
 import re
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -406,7 +406,7 @@ class TestAutorizacion:
         with chat_autorizado(123), patch.object(bot, "process_text") as procesar:
             bot.handle_update(novedad_mensaje(123, "balance dia"))
 
-            procesar.assert_called_once_with(123, "balance dia")
+            procesar.assert_called_once_with(123, "balance dia", None)
 
     def test_mensaje_de_otro_chat_se_ignora_sin_responder(self):
         with chat_autorizado(123), patch.object(bot, "process_text") as procesar:
@@ -556,3 +556,66 @@ class TestMontoSinPrefijo:
             bot.process_text(123, "Están anotados?")
 
             assert load_entries()[0]["type"] == "nota"
+
+
+class TestFechaDeEnvio:
+    """Con la compu apagada, Telegram guarda los mensajes. Caso real: dos
+    gastos mandados el 13 quedaron con fecha 14, cuando se prendió."""
+
+    def _mandar(self, texto, enviado):
+        novedad = novedad_mensaje(123, texto)
+        novedad["message"]["date"] = int(enviado.timestamp())
+        bot.handle_update(novedad)
+
+    def test_se_guarda_con_la_hora_de_envio_y_lo_avisa(self):
+        ayer = datetime.now().replace(microsecond=0) - timedelta(days=1)
+
+        with (
+            archivo_temporal(),
+            chat_autorizado(123),
+            patch.object(bot, "send_message") as enviar,
+        ):
+            self._mandar("gasto: 30000 nafta", ayer)
+
+            assert load_entries()[0]["created_at"] == ayer.isoformat()
+            assert f"Con fecha {ayer:%d/%m}" in enviar.call_args[0][1]
+
+    def test_un_mensaje_de_recien_no_menciona_la_fecha(self):
+        with (
+            archivo_temporal(),
+            chat_autorizado(123),
+            patch.object(bot, "send_message") as enviar,
+        ):
+            self._mandar("gasto: 30000 nafta", datetime.now())
+
+            enviar.assert_called_once_with(123, "Guardado como gasto.")
+
+    @pytest.mark.parametrize(
+        ("texto", "boton"),
+        [("gasto 5000 pan", "typo_si"), ("gasto 5000 pan", "typo_no"),
+         ("tarjeta 57000", "tipo_gasto")],
+    )
+    def test_si_atlas_pregunta_vale_la_fecha_del_mensaje_original(self, texto, boton):
+        ayer = datetime.now().replace(microsecond=0) - timedelta(days=1)
+
+        with (
+            archivo_temporal(),
+            chat_autorizado(123),
+            patch.object(bot, "send_message"),
+            patch.object(bot, "_answer_callback"),
+        ):
+            self._mandar(texto, ayer)
+            bot.handle_update(novedad_boton(123, boton))
+
+            assert load_entries()[0]["created_at"] == ayer.isoformat()
+
+    def test_un_reloj_adelantado_no_guarda_en_el_futuro(self):
+        with (
+            archivo_temporal(),
+            chat_autorizado(123),
+            patch.object(bot, "send_message"),
+        ):
+            self._mandar("gasto: 5000 pan", datetime.now() + timedelta(days=1))
+
+            guardado = datetime.fromisoformat(load_entries()[0]["created_at"])
+            assert guardado <= datetime.now()

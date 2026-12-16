@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.1
+
+- Telegram: lo que se manda con la compu apagada se guarda con la **hora en que se mandó**, no con la hora en que el bot lo procesa al prenderla. Si es de otro día, la respuesta avisa con qué fecha quedó. También vale cuando Atlas pregunta antes de guardar: cuenta la fecha del mensaje original, no la de la respuesta.
+- 6 pruebas nuevas (478 en total).
+
 ## 0.30.0
 
 - Web, Finanzas: en la compu la página pasa a **tres columnas**: los balances a la izquierda (con "Este mes" destacado), las tortas y los pagos en el centro, y **Movimientos a la derecha**, siempre abierto y con scroll propio. Entre 900 y 1100px de ancho los balances quedan arriba y Movimientos al costado. En el celular no cambia nada: una columna, con Movimientos plegado.

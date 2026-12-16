@@ -263,8 +263,13 @@ def save_entry(
     text: str,
     chat_id: int | None = None,
     fecha: date | None = None,
+    momento: datetime | None = None,
 ) -> dict:
     """Crea y guarda un registro nuevo.
+
+    momento: cuándo se escribió, si no fue recién (un mensaje de Telegram
+    mandado con la compu apagada se procesa horas después). Uno futuro, por
+    un reloj desfasado, se toma como ahora.
 
     fecha: para cargar algo de otro día (ej. un gasto de hace unos días),
     así cuenta en el balance de ese día, semana y mes. Se guarda ese día
@@ -288,6 +293,9 @@ def save_entry(
         return set_daily_balance_config(hora, chat_id)
 
     ahora = datetime.now()
+
+    if momento is not None:
+        ahora = min(momento, ahora)
 
     if fecha is not None and entry_type in TYPES_WITH_CUSTOM_DATE:
         if fecha > ahora.date():

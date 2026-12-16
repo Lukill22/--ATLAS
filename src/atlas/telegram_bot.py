@@ -119,6 +119,18 @@ def _chat_id_of(update: dict) -> int | None:
     return None
 
 
+def _momento_de(mensaje: dict) -> datetime | None:
+    """Cuándo se mandó un mensaje, en hora local (None si no se sabe).
+
+    Con la compu apagada, Telegram guarda los mensajes y el bot los recibe
+    al prenderla: sin esto, un gasto de ayer quedaba con la fecha de hoy.
+    """
+
+    enviado = mensaje.get("date")
+
+    return datetime.fromtimestamp(enviado) if isinstance(enviado, int) else None
+
+
 def handle_update(update: dict) -> None:
     """Procesa una novedad de Telegram, pero solo si viene del chat autorizado.
 
@@ -138,7 +150,8 @@ def handle_update(update: dict) -> None:
     if "callback_query" in update:
         process_callback(update["callback_query"])
     elif "text" in update.get("message", {}):
-        process_text(chat_id, update["message"]["text"])
+        mensaje = update["message"]
+        process_text(chat_id, mensaje["text"], _momento_de(mensaje))
 
 
 def _api_url(metodo: str) -> str:
@@ -213,10 +226,10 @@ def _send(
 TELEGRAM = conversation.Channel(send=_send)
 
 
-def process_text(chat_id: int, texto: str) -> None:
+def process_text(chat_id: int, texto: str, momento: datetime | None = None) -> None:
     """Procesa un mensaje de texto (ver conversation.process_text)."""
 
-    conversation.process_text(TELEGRAM, chat_id, texto)
+    conversation.process_text(TELEGRAM, chat_id, texto, momento)
 
 
 def process_callback(callback_query: dict) -> None:
