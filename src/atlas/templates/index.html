@@ -810,7 +810,7 @@
   <form class="capturar" id="capturar" method="post" action="{{ url_for('agregar') }}">
     <input type="hidden" name="pagina" value="{{ pagina }}">
     {% if vista in ["movimientos", "graficos"] %}<input type="hidden" name="vista" value="{{ vista }}">{% endif %}
-    <input type="text" name="texto" placeholder="{{ 'idea: …, tarea: …, o lo que sea' if pagina == 'notas' else 'gasto: 15000 nafta, ayuda, listar, lo que sea' }}" autofocus>
+    <input type="text" name="texto" placeholder="{{ 'idea: …, tarea: …, o lo que sea' if pagina == 'notas' else 'gasto: 15000 nafta, ayuda, listar, lo que sea' }}">
     {# Otra fecha (para cargar algo de otro día; vacío = hoy). Con
        JavaScript es un ícono que abre el calendario del navegador y
        muestra la fecha elegida; sin JavaScript, el campo de fecha común. #}

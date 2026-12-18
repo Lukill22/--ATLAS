@@ -1480,3 +1480,9 @@ class TestPestanasDeAbajo:
 
             assert b"--fondo" in c.get("/static/tema.css").data
 
+    def test_el_celular_no_abre_el_teclado_solo(self):
+        """Caso real: con autofocus, cada pestaña abría el teclado."""
+        with archivo_temporal():
+            for url in ("/", "/?vista=movimientos", "/notas"):
+                assert "autofocus" not in cliente().get(url).data.decode("utf-8")
+

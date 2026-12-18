@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.1
+
+- Celular: tocar una pestaña ya no abre el teclado. El cuadro para anotar tenía `autofocus`; ahora el cursor se pone solo cuando hay mouse (en la compu), desde `atlas.js`.
+- 1 prueba nueva (487 en total).
+
 ## 0.31.0
 
 - Web: **tema minimalista negro y gris**. Fondo casi negro y liso, tarjetas apenas más claras, sin sombras ni degradés, y el botón principal blanco con letra negra. El color queda solo para lo que informa algo: rojo gasto, verde ingreso, y las categorías. Inspirado en el estilo de una app de finanzas que le gustó al usuario (sin copiar su marca).

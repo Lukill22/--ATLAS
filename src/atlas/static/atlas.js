@@ -157,3 +157,14 @@ document.querySelectorAll("form.lote").forEach(function (lote) {
   campo.addEventListener("change", mostrar);
   mostrar();
 })();
+
+// Cursor listo en el cuadro para anotar, pero solo con mouse (la compu).
+// Era "autofocus" en el HTML: en el celular abría el teclado cada vez que
+// se cambiaba de pestaña.
+(function () {
+  var cuadro = document.querySelector('#capturar input[name="texto"]');
+
+  if (cuadro && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    cuadro.focus();
+  }
+})();
