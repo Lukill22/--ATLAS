@@ -4,31 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Atlas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='tema.css') }}">
   <style>
-    :root {
-      /* Tema oscuro suave: gris casi neutro, no negro ni gris muy
-         oscuro, con un degradé apenas violeta (el color de Atlas). */
-      --fondo: #3d3d41;
-      --fondo-degrade: linear-gradient(160deg, #434346 0%, #3b3b3f 55%, #3e3b43 100%);
-      --superficie: #4c4c51;
-      --superficie-2: #444448;
-      --hover: #5a5a61;
-      --borde: #616167;
-      --texto: #eeeeef;
-      --texto-2: #d4d4d7;
-      --texto-3: #aaaab0;
-      --enlace: #b4bcfd;
-      --sombra: 0 1px 3px rgba(0, 0, 0, 0.25);
-      --marca: #6366f1;
-      --marca-oscuro: #4f46e5;
-      --accent-gasto: #fb7185;
-      --accent-ingreso: #34d399;
-      --accent-tarea: #f59e0b;
-      --accent-idea: #8b5cf6;
-      --accent-nota: #64748b;
-      --accent-recordatorio: #0ea5e9;
-      --accent-balance_diario: #14b8a6;
-    }
     * { box-sizing: border-box; }
     html { min-height: 100%; background: var(--fondo) var(--fondo-degrade) fixed; }
     input, select { background: var(--superficie-2); color: var(--texto); }
@@ -47,14 +24,14 @@
       height: 2.3rem;
       border-radius: 10px;
       background: linear-gradient(135deg, var(--marca), var(--marca-oscuro));
-      color: white;
+      color: var(--sobre-marca);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 700;
       font-size: 1.1rem;
       flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+      box-shadow: none;
     }
     h1 { margin: 0; font-size: 1.4rem; }
     /* Menú de páginas: Finanzas · Notas. */
@@ -78,7 +55,7 @@
       font-weight: 500;
     }
     nav.menu a:hover { background: var(--hover); }
-    nav.menu a.activo { background: var(--marca); color: white; }
+    nav.menu a.activo { background: var(--marca); color: var(--sobre-marca); }
     .subtitulo { color: var(--texto-3); margin: 0.1rem 0 0; font-size: 0.85rem; }
 
     .flash { padding: 0.6rem 0.8rem; border-radius: 10px; margin-bottom: 0.8rem; font-size: 0.9rem; }
@@ -93,7 +70,7 @@
       background: var(--superficie);
       border-radius: 999px;
       padding: 0.3rem 0.3rem 0.3rem 1rem;
-      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.12);
+      box-shadow: none;
       border: 1px solid var(--borde);
     }
     form.capturar input[type=text] {
@@ -107,7 +84,7 @@
     form.capturar button.enviar {
       border: none;
       background: linear-gradient(135deg, var(--marca), var(--marca-oscuro));
-      color: white;
+      color: var(--sobre-marca);
       width: 2.4rem;
       height: 2.4rem;
       border-radius: 50%;
@@ -183,7 +160,7 @@
       font-size: 0.9rem;
       cursor: pointer;
     }
-    .pregunta button.si { background: var(--marca); color: white; }
+    .pregunta button.si { background: var(--marca); color: var(--sobre-marca); }
     .pregunta button.no { background: var(--borde); color: var(--texto); }
 
     /* Resumen: dos chips con el balance de hoy y del mes */
@@ -246,7 +223,7 @@
     .pago-boton {
       border: none;
       background: var(--marca);
-      color: white;
+      color: var(--sobre-marca);
       border-radius: 999px;
       padding: 0.3rem 0.85rem;
       font-size: 0.85rem;
@@ -283,7 +260,7 @@
       color: var(--texto-2);
       text-decoration: none;
     }
-    .periodo a.activo { background: var(--marca); color: white; border-color: var(--marca); }
+    .periodo a.activo { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
 
     /* Pestañas por tipo, con CSS puro (radios ocultos), sin JavaScript.
        Cada tipo tiene su propio color de acento, para distinguirlas de un
@@ -427,7 +404,7 @@
     .unir-categorias button {
       border: none;
       background: var(--marca);
-      color: white;
+      color: var(--sobre-marca);
       border-radius: 6px;
       padding: 0.3rem 0.7rem;
       font-size: 0.8rem;
@@ -493,7 +470,7 @@
     form.lote button {
       border: none;
       background: var(--marca);
-      color: white;
+      color: var(--sobre-marca);
       border-radius: 999px;
       padding: 0.3rem 0.75rem;
       font-size: 0.8rem;
@@ -561,7 +538,7 @@
     .editar-categoria form button {
       border: none;
       background: var(--marca);
-      color: white;
+      color: var(--sobre-marca);
       border-radius: 6px;
       padding: 0.3rem 0.6rem;
       font-size: 0.8rem;
@@ -699,7 +676,7 @@
     .modo-seleccion:checked ~ label.seleccionar .sel-on,
     .modo-seleccion:checked ~ * label.seleccionar .sel-on { display: inline; }
     .modo-seleccion:checked ~ label.seleccionar,
-    .modo-seleccion:checked ~ * label.seleccionar { background: var(--marca); border-color: var(--marca); color: white; }
+    .modo-seleccion:checked ~ * label.seleccionar { background: var(--marca); border-color: var(--marca); color: var(--sobre-marca); }
     .modo-seleccion:focus-visible ~ label.seleccionar,
     .modo-seleccion:focus-visible ~ * label.seleccionar { outline: 2px solid var(--enlace); }
     .sel-fila { margin-bottom: 0.5rem; }
@@ -755,12 +732,62 @@
       .tablero .resumen .chip:not(.principal) .valor { font-size: 1rem; }
     }
 
+    /* Pestañas de abajo (celular): Inicio = números y pagos del mes;
+       Movimientos = la lista; Gráficos = las tortas; Notas = otra página.
+       Cada pestaña esconde lo que no es suyo. */
+    nav.abajo { display: none; }
+    @media (max-width: 899px) {
+      body { padding-bottom: 5.5rem; }
+      nav.menu { display: none; }
+      .subtitulo { display: none; }
+      .marca { margin-bottom: 0.8rem; }
+      nav.abajo {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 20;
+        background: var(--fondo);
+        border-top: 1px solid var(--borde);
+        padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
+      }
+      nav.abajo a {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2rem;
+        padding: 0.3rem 0;
+        color: var(--texto-3);
+        text-decoration: none;
+        font-size: 0.72rem;
+      }
+      nav.abajo svg {
+        width: 1.45rem;
+        height: 1.45rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      nav.abajo a.activo { color: var(--texto); font-weight: 600; }
+
+      .vista-inicio .periodo, .vista-inicio .tortas, .vista-inicio .movimientos { display: none; }
+      .vista-movimientos .resumen, .vista-movimientos .tortas, .vista-movimientos #pagos { display: none; }
+      .vista-graficos .resumen, .vista-graficos #pagos, .vista-graficos .movimientos { display: none; }
+      /* En su pestaña, Movimientos ya está abierto: sin barra de "Ver". */
+      .vista-movimientos .mov-ver, .vista-movimientos .mov-resumen { display: none; }
+      .vista-movimientos .mov-encabezado { pointer-events: none; }
+    }
+
     @media (max-width: 420px) {
       body { margin: 0.75rem auto; padding: 0 0.6rem 1.5rem; }
     }
   </style>
 </head>
-<body class="{{ pagina }}">
+<body class="{{ pagina }} vista-{{ vista }}">
   <div class="marca">
     <span class="logo">A</span>
     <div>
@@ -782,6 +809,7 @@
 
   <form class="capturar" id="capturar" method="post" action="{{ url_for('agregar') }}">
     <input type="hidden" name="pagina" value="{{ pagina }}">
+    {% if vista in ["movimientos", "graficos"] %}<input type="hidden" name="vista" value="{{ vista }}">{% endif %}
     <input type="text" name="texto" placeholder="{{ 'idea: …, tarea: …, o lo que sea' if pagina == 'notas' else 'gasto: 15000 nafta, ayuda, listar, lo que sea' }}" autofocus>
     {# Otra fecha (para cargar algo de otro día; vacío = hoy). Con
        JavaScript es un ícono que abre el calendario del navegador y
@@ -841,10 +869,11 @@
   {% endif %}
 
   {% set esta_pagina = "notas" if pagina == "notas" else "index" %}
+  {% set misma_vista = vista if vista in ["movimientos", "graficos"] else none %}
   <div class="periodo">
-    <a href="{{ url_for(esta_pagina) }}" class="{{ 'activo' if not periodo else '' }}">Todo</a>
-    <a href="{{ url_for(esta_pagina, periodo='hoy') }}" class="{{ 'activo' if periodo == 'hoy' else '' }}">Hoy</a>
-    <a href="{{ url_for(esta_pagina, periodo='mes') }}" class="{{ 'activo' if periodo == 'mes' else '' }}">Este mes</a>
+    <a href="{{ url_for(esta_pagina, vista=misma_vista) }}" class="{{ 'activo' if not periodo else '' }}">Todo</a>
+    <a href="{{ url_for(esta_pagina, periodo='hoy', vista=misma_vista) }}" class="{{ 'activo' if periodo == 'hoy' else '' }}">Hoy</a>
+    <a href="{{ url_for(esta_pagina, periodo='mes', vista=misma_vista) }}" class="{{ 'activo' if periodo == 'mes' else '' }}">Este mes</a>
   </div>
 
   {% macro barra_categorias(items, titulo, vacio_texto, tipo, categorias_existentes, torta) %}
@@ -1126,6 +1155,23 @@
     {% endfor %}
   </div>
   {% endif %}
+  {# Pestañas de abajo, como en una app (solo en el celular; en la compu
+     está todo a la vista en columnas). Son links: cada una es la misma
+     página mostrando una parte. #}
+  <nav class="abajo" aria-label="Secciones">
+    {% for valor, etiqueta, icono in [
+      ("inicio", "Inicio", '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>'),
+      ("movimientos", "Movimientos", '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M3.5 10h17"/>'),
+      ("graficos", "Gráficos", '<path d="M5 20V11M10 20V5M15 20v-7M20 20V9"/>'),
+      ("notas", "Notas", '<path d="M7 4h10a1 1 0 0 1 1 1v14l-3-2-3 2-3-2-3 2V5a1 1 0 0 1 1-1z"/><path d="M9.5 9h5M9.5 12.5h5"/>'),
+    ] %}
+    <a href="{{ url_for('notas') if valor == 'notas' else url_for('index', vista=None if valor == 'inicio' else valor) }}" class="{{ 'activo' if vista == valor else '' }}"{% if vista == valor %} aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{{ icono | safe }}</svg>
+      <span>{{ etiqueta }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+
   {% include "_burbuja_borrar.html" %}
   <script src="{{ url_for('static', filename='atlas.js') }}"></script>
 </body>

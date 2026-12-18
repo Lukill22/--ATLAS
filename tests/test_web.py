@@ -1413,3 +1413,70 @@ class TestMovimientos:
 
             assert '<label class="seleccionar" for="sel-movimientos">' in html
             assert html.index('id="sel-movimientos"') < html.index('id="lote-movimientos"') < html.index('class="mov-lista"')
+
+
+class TestPestanasDeAbajo:
+    """Celular: Inicio · Movimientos · Gráficos · Notas, abajo de todo."""
+
+    def test_por_defecto_inicio(self):
+        with archivo_temporal():
+            html = cliente().get("/").data.decode("utf-8")
+
+            assert 'class="finanzas vista-inicio"' in html
+            assert '<nav class="abajo"' in html
+
+    def test_cada_pestana(self):
+        with archivo_temporal():
+            for vista in ("movimientos", "graficos"):
+                html = cliente().get(f"/?vista={vista}").data.decode("utf-8")
+                assert f'class="finanzas vista-{vista}"' in html
+
+            notas = cliente().get("/notas").data.decode("utf-8")
+            assert 'class="notas vista-notas"' in notas
+
+    def test_una_vista_inventada_es_inicio(self):
+        with archivo_temporal():
+            html = cliente().get("/?vista=<script>").data.decode("utf-8")
+
+            assert 'class="finanzas vista-inicio"' in html
+
+    def test_volver_de_una_accion_en_movimientos_queda_en_movimientos(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 5000 pan"})
+
+            html = cliente().get("/?tab=gasto").data.decode("utf-8")
+
+            assert 'class="finanzas vista-movimientos"' in html
+
+    def test_en_movimientos_la_lista_esta_abierta(self):
+        with archivo_temporal():
+            cliente().post("/agregar", data={"texto": "gasto: 5000 pan"})
+
+            html = cliente().get("/?vista=movimientos").data.decode("utf-8")
+
+            assert '<details class="movimientos" id="registros" open>' in html
+
+    def test_anotar_desde_graficos_vuelve_a_graficos(self):
+        with archivo_temporal():
+            respuesta = cliente().post(
+                "/agregar", data={"texto": "gasto: 5000 pan", "vista": "graficos"}
+            )
+
+            assert respuesta.headers["Location"].endswith("/?vista=graficos")
+
+    def test_el_periodo_no_saca_de_la_pestana(self):
+        with archivo_temporal():
+            html = cliente().get("/?vista=graficos").data.decode("utf-8")
+
+            assert 'href="/?periodo=mes&amp;vista=graficos"' in html
+
+    def test_los_colores_estan_en_un_solo_archivo(self):
+        with archivo_temporal():
+            c = cliente()
+            for url in ("/", "/notas"):
+                html = c.get(url).data.decode("utf-8")
+                assert "tema.css" in html
+                assert ":root" not in html
+
+            assert b"--fondo" in c.get("/static/tema.css").data
+

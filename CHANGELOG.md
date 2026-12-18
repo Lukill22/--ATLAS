@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.0
+
+- Web: **tema minimalista negro y gris**. Fondo casi negro y liso, tarjetas apenas más claras, sin sombras ni degradés, y el botón principal blanco con letra negra. El color queda solo para lo que informa algo: rojo gasto, verde ingreso, y las categorías. Inspirado en el estilo de una app de finanzas que le gustó al usuario (sin copiar su marca).
+- Los colores pasan a un solo archivo, `static/tema.css` (antes cada plantilla tenía su copia).
+- Celular: **pestañas abajo**: Inicio (números y pagos del mes) · Movimientos · Gráficos (tortas) · Notas. Son links (`?vista=...`): sin JavaScript, y después de anotar, borrar o cambiar el período se vuelve a la misma pestaña. En la compu no aparecen: siguen las tres columnas.
+- 8 pruebas nuevas (486 en total).
+
 ## 0.30.1
 
 - Telegram: lo que se manda con la compu apagada se guarda con la **hora en que se mandó**, no con la hora en que el bot lo procesa al prenderla. Si es de otro día, la respuesta avisa con qué fecha quedó. También vale cuando Atlas pregunta antes de guardar: cuenta la fecha del mensaje original, no la de la respuesta.

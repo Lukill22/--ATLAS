@@ -275,8 +275,21 @@ def _pagina_actual() -> str:
     return pagina if pagina in _SECCIONES_POR_PAGINA else "finanzas"
 
 
+# Pestañas de abajo de Finanzas en el celular. "inicio" es la de entrada.
+_VISTAS = ("inicio", "movimientos", "graficos")
+
+
+def _vista_pedida() -> str | None:
+    vista = request.values.get("vista", "")
+    return vista if vista in _VISTAS and vista != "inicio" else None
+
+
 def _volver_a(pagina: str):
-    return redirect(url_for("notas" if pagina == "notas" else "index"))
+    if pagina == "notas":
+        return redirect(url_for("notas"))
+
+    # Anotar desde Movimientos o Gráficos vuelve a esa misma pestaña.
+    return redirect(url_for("index", vista=_vista_pedida()))
 
 
 def _render_index(
@@ -389,7 +402,14 @@ def _render_index(
         lista_abierta=tab_pedida in tipos_de_la_pagina,
         # Movimientos arranca plegado; se abre al elegir una pestaña o al
         # volver de borrar o cambiar algo (siempre llega con ?tab=...).
-        movimientos_abierto=tab_pedida in _FILTROS_MOVIMIENTOS,
+        movimientos_abierto=tab_pedida in _FILTROS_MOVIMIENTOS
+        or _vista_pedida() == "movimientos",
+        # Pestaña de abajo (celular). Volver de una acción en Movimientos
+        # llega con ?tab=..., sin vista: también es Movimientos.
+        vista="notas"
+        if pagina == "notas"
+        else _vista_pedida()
+        or ("movimientos" if tab_pedida in _FILTROS_MOVIMIENTOS else "inicio"),
         movimientos=movimientos,
         filtro=filtro,
         conteo_movimientos=conteo_movimientos,

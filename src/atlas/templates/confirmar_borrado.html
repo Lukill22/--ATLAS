@@ -4,22 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Atlas — confirmar borrado</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='tema.css') }}">
   <style>
-    :root {
-      /* Tema oscuro suave: gris casi neutro, no negro ni gris muy
-         oscuro, con un degradé apenas violeta (el color de Atlas). */
-      --fondo: #3d3d41;
-      --fondo-degrade: linear-gradient(160deg, #434346 0%, #3b3b3f 55%, #3e3b43 100%);
-      --superficie: #4c4c51;
-      --superficie-2: #444448;
-      --hover: #5a5a61;
-      --borde: #616167;
-      --texto: #eeeeef;
-      --texto-2: #d4d4d7;
-      --texto-3: #aaaab0;
-      --enlace: #b4bcfd;
-      --sombra: 0 1px 3px rgba(0, 0, 0, 0.25);
-      --marca: #6366f1; --marca-oscuro: #4f46e5; --peligro: #e11d48; }
     * { box-sizing: border-box; }
     html { min-height: 100%; background: var(--fondo) var(--fondo-degrade) fixed; }
     body {
@@ -35,14 +21,14 @@
       height: 2.3rem;
       border-radius: 10px;
       background: linear-gradient(135deg, var(--marca), var(--marca-oscuro));
-      color: white;
+      color: var(--sobre-marca);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 700;
       font-size: 1.1rem;
       flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+      box-shadow: none;
     }
     h1 { margin: 0; font-size: 1.15rem; }
     .registro {

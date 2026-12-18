@@ -421,6 +421,17 @@ En el celular sigue la columna única con Movimientos plegado. Si resulta
 cargado, lo primero a revertir es la columna de balances. 472 pruebas
 automatizadas en total.
 
+### Sprint 28: tema negro y pestañas abajo en el celular — implementado, en prueba de uso
+
+Pedido de uso real, a partir de una app de finanzas que al usuario le
+gustó: diseño minimalista negro/gris y pestañas abajo (Inicio ·
+Movimientos · Gráficos · Notas) en el celular. Los colores viven en
+`static/tema.css`. Las pestañas son la misma página con `?vista=`, para
+no duplicar rutas ni depender de JavaScript. Quedan como ideas posibles de
+esa app, sin decidir: un número grande del mes, "saldo de lo que entró",
+la tira de la semana y moverse entre meses. Fuera de alcance: voz y leer
+gastos del correo. 486 pruebas automatizadas en total.
+
 ## Funciones actuales
 
 ```text

@@ -4,22 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Atlas — {{ nombre }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='tema.css') }}">
   <style>
-    :root {
-      /* Tema oscuro suave: gris casi neutro, no negro ni gris muy
-         oscuro, con un degradé apenas violeta (el color de Atlas). */
-      --fondo: #3d3d41;
-      --fondo-degrade: linear-gradient(160deg, #434346 0%, #3b3b3f 55%, #3e3b43 100%);
-      --superficie: #4c4c51;
-      --superficie-2: #444448;
-      --hover: #5a5a61;
-      --borde: #616167;
-      --texto: #eeeeef;
-      --texto-2: #d4d4d7;
-      --texto-3: #aaaab0;
-      --enlace: #b4bcfd;
-      --sombra: 0 1px 3px rgba(0, 0, 0, 0.25);
-      --marca: #6366f1; --marca-oscuro: #4f46e5; }
     * { box-sizing: border-box; }
     html { min-height: 100%; background: var(--fondo) var(--fondo-degrade) fixed; }
     input, select { background: var(--superficie-2); color: var(--texto); }
@@ -94,7 +80,7 @@
     form.lote button {
       border: none;
       background: var(--marca);
-      color: white;
+      color: var(--sobre-marca);
       border-radius: 999px;
       padding: 0.3rem 0.75rem;
       font-size: 0.8rem;
@@ -129,7 +115,7 @@
     .reasignar button {
       border: none;
       background: var(--marca);
-      color: white;
+      color: var(--sobre-marca);
       border-radius: 999px;
       padding: 0.3rem 0.8rem;
       font-size: 0.8rem;
@@ -161,7 +147,7 @@
     .modo-seleccion:checked ~ label.seleccionar .sel-on,
     .modo-seleccion:checked ~ * label.seleccionar .sel-on { display: inline; }
     .modo-seleccion:checked ~ label.seleccionar,
-    .modo-seleccion:checked ~ * label.seleccionar { background: var(--marca); border-color: var(--marca); color: white; }
+    .modo-seleccion:checked ~ * label.seleccionar { background: var(--marca); border-color: var(--marca); color: var(--sobre-marca); }
     .modo-seleccion:focus-visible ~ label.seleccionar,
     .modo-seleccion:focus-visible ~ * label.seleccionar { outline: 2px solid var(--enlace); }
     .sel-fila { margin-bottom: 0.5rem; }

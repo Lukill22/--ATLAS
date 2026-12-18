@@ -1,0 +1,30 @@
+/* Colores de Atlas, compartidos por todas las páginas (antes cada
+   plantilla tenía su copia). Tema minimalista negro y gris: fondo casi
+   negro y liso, tarjetas apenas más claras, sin sombras ni degradés, y el
+   botón principal blanco con letra negra. El color queda solo para lo que
+   informa algo: rojo gasto, verde ingreso, y las categorías. */
+:root {
+  --fondo: #141414;
+  --fondo-degrade: linear-gradient(#141414, #141414);
+  --superficie: #1f1f1f;
+  --superficie-2: #191919;
+  --hover: #2a2a2a;
+  --borde: #2e2e2e;
+  --texto: #f4f4f4;
+  --texto-2: #c9c9c9;
+  --texto-3: #8c8c8c;
+  --enlace: #e6e6e6;
+  --sombra: none;
+  --marca: #f4f4f4;
+  --marca-oscuro: #cfcfcf;
+  --sobre-marca: #141414;
+  --peligro: #e11d48;
+  --accent-gasto: #f87171;
+  --accent-ingreso: #4ade80;
+  --accent-tarea: #f59e0b;
+  --accent-idea: #8b5cf6;
+  --accent-nota: #64748b;
+  --accent-recordatorio: #0ea5e9;
+  --accent-balance_diario: #14b8a6;
+  color-scheme: dark;
+}
